@@ -11,8 +11,7 @@ st.set_page_config(
 )
 
 DATA_PATH = os.path.join(
-    os.path.dirname(__file__),
-    "data",
+    os.path.dirname(os.path.abspath(__file__)),
     "Supply_Chain_Cleaned.csv"
 )
 
