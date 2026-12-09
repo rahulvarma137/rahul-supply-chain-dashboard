@@ -182,24 +182,323 @@ def grouped_metrics(frame, group_col):
     result['Profit Margin (%)'] = (result['Profit'] / result['Revenue'].replace(0, pd.NA) * 100).fillna(0)
     return result
 with tabs[0]:
-    st.subheader('Executive Performance Overview')
-    st.markdown('<div class="apl-section-banner">01 · EXECUTIVE SCORECARD &amp; BUSINESS PERFORMANCE</div>', unsafe_allow_html=True)
-    a, b = st.columns(2)
-    with a:
-        segment_data = grouped_metrics(filtered, 'Customer Segment')
-        melted = segment_data.melt(id_vars='Customer Segment', value_vars=['Revenue', 'Profit'], var_name='Metric', value_name='Amount')
-        st.plotly_chart(px.bar(melted, x='Customer Segment', y='Amount', color='Metric', barmode='group', title='Revenue vs Profit by Customer Segment'), use_container_width=True, key='plotly_chart_1')
-    with b:
-        profit_status = pd.DataFrame({'Profit Status': ['Positive Profit', 'Negative Profit', 'Zero Profit'], 'Records': [int((filtered['Order Profit Per Order'] > 0).sum()), int((filtered['Order Profit Per Order'] < 0).sum()), int((filtered['Order Profit Per Order'] == 0).sum())]})
-        st.plotly_chart(px.pie(profit_status, names='Profit Status', values='Records', title='Record-level Profit Distribution'), use_container_width=True, key='plotly_chart_2')
-    c, d = st.columns(2)
-    with c:
-        market_data = grouped_metrics(filtered, 'Market')
-        st.plotly_chart(px.bar(market_data, x='Market', y='Revenue', color='Market', title='Revenue by Market'), use_container_width=True, key='plotly_chart_3')
-    with d:
-        delivery_data = grouped_metrics(filtered, 'Delivery Status')
-        st.plotly_chart(px.bar(delivery_data, x='Delivery Status', y='Records', color='Delivery Status', title='Records by Delivery Status'), use_container_width=True, key='plotly_chart_4')
-    st.info(f'Total quantity in current selection: {quantity:,.0f}. Revenue and profit are aggregated from the supplied source fields.')
+   with tabs[0]:
+    st.subheader('Executive Command Center')
+    st.markdown(
+        '<div class="apl-section-banner">01 · EXECUTIVE SCORECARD &amp; BUSINESS PERFORMANCE</div>',
+        unsafe_allow_html=True
+    )
+
+    # 01 — Executive KPI Intelligence
+    st.markdown("### 01. Executive KPI Intelligence")
+    e1, e2, e3, e4 = st.columns(4)
+    e1.metric("Total Revenue", f"{revenue:,.0f}")
+    e2.metric("Total Profit", f"{profit:,.0f}")
+    e3.metric("Profit Margin", f"{margin:.2f}%")
+    e4.metric("Total Quantity", f"{quantity:,.0f}")
+
+    st.divider()
+
+    # 02 — Segment Performance
+    st.markdown("### 02. Revenue & Profit by Customer Segment")
+    segment_data = grouped_metrics(filtered, 'Customer Segment')
+    melted = segment_data.melt(
+        id_vars='Customer Segment',
+        value_vars=['Revenue', 'Profit'],
+        var_name='Metric',
+        value_name='Amount'
+    )
+    fig = px.bar(
+        melted, x='Customer Segment', y='Amount',
+        color='Metric', barmode='group',
+        text_auto='.3s',
+        title='Segment Revenue vs Profit'
+    )
+    fig.update_layout(height=420)
+    st.plotly_chart(fig, use_container_width=True, key='exec_segment')
+
+    st.divider()
+
+    # 03 — Profit Health
+    st.markdown("### 03. Profitability Health")
+    profit_status = pd.DataFrame({
+        'Profit Status': ['Positive Profit', 'Negative Profit', 'Zero Profit'],
+        'Records': [
+            int((filtered['Order Profit Per Order'] > 0).sum()),
+            int((filtered['Order Profit Per Order'] < 0).sum()),
+            int((filtered['Order Profit Per Order'] == 0).sum())
+        ]
+    })
+
+    p1, p2 = st.columns(2)
+    with p1:
+        fig = px.pie(
+            profit_status,
+            names='Profit Status',
+            values='Records',
+            hole=0.65,
+            title='Profit Distribution',
+            color='Profit Status',
+            color_discrete_map={
+                'Positive Profit': '#35E0B0',
+                'Negative Profit': '#FF4FA3',
+                'Zero Profit': '#FFB84D'
+            }
+        )
+        fig.update_traces(textinfo='label+percent')
+        fig.update_layout(height=390)
+        st.plotly_chart(fig, use_container_width=True, key='exec_profit_health')
+
+    with p2:
+        fig = px.bar(
+            profit_status,
+            x='Profit Status',
+            y='Records',
+            color='Profit Status',
+            text_auto=',',
+            title='Profit Record Comparison'
+        )
+        fig.update_layout(height=390)
+        st.plotly_chart(fig, use_container_width=True, key='exec_profit_records')
+
+    st.divider()
+
+    # 04 — Market and Region Treemap
+    st.markdown("### 04. Global Market & Region Treemap")
+
+    geo_tree = filtered.groupby(
+        ['Market', 'Order Region'], as_index=False
+    ).agg(
+        Revenue=('Sales', 'sum'),
+        Profit=('Order Profit Per Order', 'sum')
+    )
+
+    geo_tree['Profit Margin (%)'] = (
+        geo_tree['Profit'] /
+        geo_tree['Revenue'].replace(0, pd.NA) * 100
+    ).fillna(0)
+
+    if not geo_tree.empty:
+        fig = px.treemap(
+            geo_tree,
+            path=['Market', 'Order Region'],
+            values='Revenue',
+            color='Profit Margin (%)',
+            color_continuous_scale='Tealgrn',
+            hover_data=['Profit', 'Profit Margin (%)'],
+            title='Revenue Contribution by Market and Region'
+        )
+        fig.update_layout(height=520)
+        st.plotly_chart(fig, use_container_width=True, key='exec_geo_treemap')
+    else:
+        st.info("No geographic records available for this selection.")
+
+    st.divider()
+
+    # 05 — Regional Revenue Ranking
+    st.markdown("### 05. Regional Revenue Performance")
+    region_data = grouped_metrics(filtered, 'Order Region')
+    region_top = region_data.nlargest(15, 'Revenue').sort_values('Revenue')
+
+    fig = px.bar(
+        region_top,
+        x='Revenue',
+        y='Order Region',
+        orientation='h',
+        color='Profit Margin (%)',
+        color_continuous_scale='Turbo',
+        text='Revenue',
+        hover_data=['Profit', 'Records', 'Profit Margin (%)'],
+        title='Top 15 Regions by Revenue'
+    )
+    fig.update_traces(
+        texttemplate='%{x:,.3s}',
+        textposition='outside'
+    )
+    fig.update_layout(height=550)
+    st.plotly_chart(fig, use_container_width=True, key='exec_region_bar')
+
+    st.divider()
+
+    # 06 — Regional Profitability Bubble Analysis
+    st.markdown("### 06. Regional Profitability Bubble Analysis")
+
+    if not region_data.empty:
+        fig = px.scatter(
+            region_data,
+            x='Revenue',
+            y='Profit',
+            size='Records',
+            color='Profit Margin (%)',
+            hover_name='Order Region',
+            hover_data=['Quantity'],
+            color_continuous_scale='Turbo',
+            size_max=55,
+            title='Region Revenue vs Profit — Bubble Size = Records'
+        )
+        fig.add_hline(
+            y=0,
+            line_dash='dash',
+            line_color='#FF4FA3'
+        )
+        fig.update_layout(height=470)
+        st.plotly_chart(fig, use_container_width=True, key='exec_region_bubble')
+
+    st.divider()
+
+    # 07 — Regional Ranked Line Chart
+    st.markdown("### 07. Regional Revenue Ranking Line")
+    st.caption(
+        "यह regions की revenue ranking है, time-series या monthly growth trend नहीं।"
+    )
+
+    region_line = region_data.sort_values(
+        'Revenue', ascending=False
+    ).head(15)
+
+    if not region_line.empty:
+        fig = px.line(
+            region_line,
+            x='Order Region',
+            y='Revenue',
+            markers=True,
+            color_discrete_sequence=['#31D7FF'],
+            hover_data=['Profit', 'Profit Margin (%)'],
+            title='Revenue Across Top 15 Regions'
+        )
+        fig.update_traces(line_width=4, marker_size=10)
+        fig.update_layout(height=420)
+        st.plotly_chart(fig, use_container_width=True, key='exec_region_line')
+
+    st.divider()
+
+    # 08 — Delivery Performance
+    st.markdown("### 08. Delivery & Operational Performance")
+    delivery_data = grouped_metrics(filtered, 'Delivery Status')
+
+    d1, d2 = st.columns(2)
+
+    with d1:
+        fig = px.bar(
+            delivery_data,
+            x='Delivery Status',
+            y='Records',
+            color='Delivery Status',
+            text_auto=',',
+            title='Delivery Status Distribution'
+        )
+        fig.update_layout(height=400)
+        st.plotly_chart(fig, use_container_width=True, key='exec_delivery')
+
+    with d2:
+        fig = px.bar(
+            delivery_data,
+            x='Delivery Status',
+            y='Revenue',
+            color='Profit',
+            color_continuous_scale='RdYlGn',
+            title='Revenue by Delivery Status',
+            hover_data=['Profit', 'Records']
+        )
+        fig.update_layout(height=400)
+        st.plotly_chart(fig, use_container_width=True, key='exec_delivery_revenue')
+
+    st.divider()
+
+    # 09 — Product and Category Treemap
+    st.markdown("### 09. Product & Category Contribution")
+
+    product_tree = filtered.groupby(
+        ['Category Name', 'Product Name'], as_index=False
+    ).agg(
+        Revenue=('Sales', 'sum'),
+        Profit=('Order Profit Per Order', 'sum'),
+        Quantity=('Order Item Quantity', 'sum')
+    )
+
+    if not product_tree.empty:
+        fig = px.treemap(
+            product_tree,
+            path=['Category Name', 'Product Name'],
+            values='Revenue',
+            color='Profit',
+            color_continuous_scale='RdYlGn',
+            hover_data=['Quantity'],
+            title='Product Revenue and Profit Contribution'
+        )
+        fig.update_layout(height=550)
+        st.plotly_chart(fig, use_container_width=True, key='exec_product_treemap')
+
+    st.divider()
+
+    # 10 — Executive Risk and Intelligence
+    st.markdown("### 10. Executive Risk & Intelligence")
+
+    box_data = filtered[
+        ['Market', 'Order Profit Per Order']
+    ].dropna()
+
+    if len(box_data) > 5000:
+        box_data = box_data.sample(5000, random_state=42)
+
+    r1, r2 = st.columns([1.5, 1])
+
+    with r1:
+        if not box_data.empty:
+            fig = px.box(
+                box_data,
+                x='Market',
+                y='Order Profit Per Order',
+                color='Market',
+                points=False,
+                title='Profit Distribution by Market'
+            )
+            fig.update_layout(height=430)
+            st.plotly_chart(fig, use_container_width=True, key='exec_profit_box')
+
+    with r2:
+        loss_records = int(
+            (filtered['Order Profit Per Order'] < 0).sum()
+        )
+
+        loss_customers = int(
+            (
+                filtered.groupby('Customer_Key')['Order Profit Per Order'].sum() < 0
+            ).sum()
+        )
+
+        loss_products = int(
+            (
+                filtered.groupby('Product Name')['Order Profit Per Order'].sum() < 0
+            ).sum()
+        )
+
+        st.metric("Loss-making Records", f"{loss_records:,}")
+        st.metric("Loss-making Customers", f"{loss_customers:,}")
+        st.metric("Loss-making Products", f"{loss_products:,}")
+
+        st.markdown("**Executive Alerts**")
+
+        if loss_records > 0:
+            st.warning(f"{loss_records:,} records show negative profit.")
+        else:
+            st.success("No negative-profit records in this selection.")
+
+        if loss_customers > 0:
+            st.warning(
+                f"{loss_customers:,} customers have negative aggregate profit."
+            )
+
+        if loss_products > 0:
+            st.warning(
+                f"{loss_products:,} products have negative aggregate profit."
+            )
+
+    st.caption(
+        "All charts respond to the sidebar filters. "
+        "Box plot shows record-level profit distribution; it is not a candlestick chart. "
+        "No date-based trend or OHLC values are available in the supplied dataset."
+    )
 with tabs[1]:
     st.subheader('Customer Profitability Intelligence')
     st.markdown('<div class="apl-section-banner">02 · CUSTOMER VALUE, PROFITABILITY &amp; ACCOUNT RISK</div>', unsafe_allow_html=True)
