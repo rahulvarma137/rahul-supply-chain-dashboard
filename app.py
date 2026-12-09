@@ -2,117 +2,68 @@ import os
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+
+# Consistent colour system across all dashboard sections
+px.defaults.template = 'plotly_dark'
+px.defaults.color_discrete_sequence = ['#31D7FF', '#35E0B0', '#A56BFF', '#FFB84D', '#FF4FA3', '#4D8DFF', '#F16B73', '#22C5C9']
+px.defaults.labels = {}
 st.set_page_config(page_title='APL Logistics | Supply Chain Intelligence', page_icon='📊', layout='wide')
 
 st.markdown("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
-:root {
-  --apl-navy: #10243A;
-  --apl-blue: #1769AA;
-  --apl-teal: #0F9D91;
-  --apl-ink: #172B45;
-  --apl-muted: #64748B;
-  --apl-line: #E4EAF2;
-  --apl-bg: #F3F6FA;
-}
-html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
-.stApp { background: var(--apl-bg); color: var(--apl-ink); }
-[data-testid="stHeader"] { background: rgba(243,246,250,.92); }
-.block-container { padding-top: 1.35rem; padding-bottom: 2.2rem; max-width: 1600px; }
-[data-testid="stSidebar"] {
-  background: linear-gradient(180deg, #10243A 0%, #142F4B 58%, #0D1D30 100%);
-  border-right: 1px solid rgba(255,255,255,.08);
-}
-[data-testid="stSidebar"] * { color: #EAF1F8 !important; }
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #D2DFEC !important; }
-[data-testid="stSidebar"] label { font-weight: 600 !important; font-size: .88rem !important; }
-[data-testid="stSidebar"] [data-baseweb="tag"] { background: #1769AA !important; }
-[data-testid="stSidebar"] [data-baseweb="select"] > div,
-[data-testid="stSidebar"] [data-testid="stMultiSelect"] > div { border-radius: 10px; }
-h1 { color: var(--apl-navy) !important; font-weight: 800 !important; letter-spacing: -.035em; }
-h2, h3 { color: var(--apl-navy) !important; font-weight: 750 !important; letter-spacing: -.02em; }
-[data-testid="stMetric"] {
-  background: #FFFFFF; border: 1px solid var(--apl-line); border-radius: 15px;
-  padding: 16px 18px; box-shadow: 0 4px 16px rgba(20,45,75,.055);
-}
-[data-testid="stMetricLabel"] { color: #60738A !important; font-weight: 650 !important; }
-[data-testid="stMetricValue"] { color: #102D4C !important; font-weight: 800 !important; }
-[data-testid="stMetricDelta"] { font-weight: 650 !important; }
-.stTabs [data-baseweb="tab-list"] {
-  gap: 7px; background: #E9EFF6; padding: 7px; border-radius: 13px;
-  border: 1px solid #DDE6F0;
-}
-.stTabs [data-baseweb="tab"] {
-  height: 43px; border-radius: 9px; padding: 0 14px; color: #486078;
-  font-weight: 650; background: transparent;
-}
-.stTabs [aria-selected="true"] {
-  background: #FFFFFF !important; color: #145B91 !important;
-  box-shadow: 0 2px 8px rgba(16,36,58,.10);
-}
-[data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-testid="stTable"] {
-  background: #FFFFFF; border: 1px solid var(--apl-line); border-radius: 14px;
-  padding: 7px; box-shadow: 0 3px 13px rgba(20,45,75,.04);
-}
-[data-testid="stAlert"] { border-radius: 12px; }
-.stButton > button, .stDownloadButton > button {
-  border-radius: 10px; font-weight: 700; border: 1px solid #1769AA;
-  background: #1769AA; color: white; min-height: 42px;
-}
-.stButton > button:hover, .stDownloadButton > button:hover {
-  background: #0F527F; border-color: #0F527F; color: white;
-}
-hr { border-color: #DCE5EF; }
-.apl-hero {
-  background: linear-gradient(112deg, #10243A 0%, #17466C 62%, #0E7C83 100%);
-  border-radius: 18px; padding: 23px 27px; color: white; margin: 0 0 18px 0;
-  box-shadow: 0 10px 28px rgba(16,36,58,.15); position: relative; overflow: hidden;
-}
-.apl-hero:after {
-  content: ""; position: absolute; width: 280px; height: 280px; right: -75px; top: -145px;
-  border: 1px solid rgba(255,255,255,.15); border-radius: 50%;
-  box-shadow: 0 0 0 28px rgba(255,255,255,.035), 0 0 0 58px rgba(255,255,255,.025);
-}
-.apl-hero .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .16em; color: #9DDDD8; text-transform: uppercase; }
-.apl-hero .headline { font-size: 27px; line-height: 1.2; font-weight: 800; margin: 5px 0 6px; color: #FFFFFF; }
-.apl-hero .subline { font-size: 13px; color: #D7E7F3; }
-.apl-section-note { color: #6B7E93; font-size: 12px; margin-top: -7px; }
-
-.geo-heading {
-  display:flex; align-items:center; justify-content:space-between; gap:12px;
-  padding:13px 16px; margin:8px 0 14px; border-radius:12px;
-  background:linear-gradient(100deg,#E8F1F9,#F4F8FC);
-  border:1px solid #DCE7F1; border-left:4px solid #1769AA;
-  color:#10243A; font-weight:800; letter-spacing:.045em; font-size:13px;
-}
-.geo-heading small { color:#647B91; font-size:11px; font-weight:650; letter-spacing:0; }
-/* High-contrast premium KPI cards */
-.apl-kpi {
-  min-height: 118px; padding: 19px 20px; border-radius: 17px;
-  color: #FFFFFF !important; box-shadow: 0 9px 22px rgba(16,36,58,.14);
-  position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.18);
-}
-.apl-kpi:after {
-  content: ""; position: absolute; width: 130px; height: 130px;
-  right: -42px; top: -62px; border: 1px solid rgba(255,255,255,.22);
-  border-radius: 50%; box-shadow: 0 0 0 17px rgba(255,255,255,.07);
-}
-.apl-kpi-label { color: rgba(255,255,255,.88) !important; font-size: 12px;
-  font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-.apl-kpi-value { color: #FFFFFF !important; font-size: clamp(21px, 2vw, 29px);
-  line-height: 1.25; font-weight: 800; letter-spacing: -.035em;
-  margin-top: 12px; overflow-wrap: anywhere; }
-.apl-kpi-revenue { background: linear-gradient(120deg,#1769AA,#3298D5); }
-.apl-kpi-profit { background: linear-gradient(120deg,#087F5B,#20B486); }
-.apl-kpi-margin { background: linear-gradient(120deg,#6546A5,#9670D9); }
-.apl-kpi-records { background: linear-gradient(120deg,#263F5C,#426A91); }
-.apl-kpi-customers { background: linear-gradient(120deg,#087E8B,#20A7B2); }
-.apl-kpi-products { background: linear-gradient(120deg,#B85D16,#E99A36); }
-@media (max-width: 900px) {
-  .block-container { padding-left: 1rem; padding-right: 1rem; }
-  .apl-hero .headline { font-size: 21px; }
-}
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+:root{--bg:#070B18;--panel:rgba(18,27,54,.78);--panel2:rgba(22,34,67,.88);--line:rgba(111,153,255,.27);--text:#F4F7FF;--muted:#A7B5D4;--cyan:#31D7FF;--blue:#367CFF;--violet:#A56BFF;--pink:#FF4FA3;--green:#35E0B0;--amber:#FFB84D}
+html,body,[class*="css"]{font-family:'Inter',sans-serif}
+.stApp{background:radial-gradient(ellipse at 12% 0%,rgba(29,91,210,.24),transparent 34%),radial-gradient(ellipse at 90% 12%,rgba(132,53,222,.20),transparent 30%),linear-gradient(135deg,#070B18 0%,#0B1228 48%,#080D1D 100%);color:var(--text)}
+[data-testid="stHeader"]{background:rgba(7,11,24,.72)}
+.block-container{max-width:1800px;padding-top:1.1rem;padding-bottom:2.2rem}
+[data-testid="stSidebar"]{background:linear-gradient(180deg,#080F27 0%,#111B3C 55%,#090F24 100%);border-right:1px solid rgba(83,143,255,.28)}
+[data-testid="stSidebar"] *{color:#EAF1FF!important}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{color:#AFC1E4!important}
+[data-testid="stSidebar"] label{font-weight:650!important}
+[data-testid="stSidebar"] [data-baseweb="select"]>div,[data-testid="stSidebar"] [data-testid="stMultiSelect"]>div{background:#111D3B;border:1px solid #334A7C;border-radius:11px}
+[data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li{color:#DCE6FA}
+h1,h2,h3,h4{color:#F7F9FF!important;font-weight:800!important;letter-spacing:-.035em}
+[data-testid="stCaptionContainer"],.apl-section-note{color:#9EAFD0!important}
+[data-testid="stMetric"]{background:linear-gradient(145deg,rgba(26,42,82,.88),rgba(13,22,47,.92));border:1px solid rgba(103,151,255,.32);border-radius:17px;padding:16px 18px;box-shadow:0 8px 26px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.06);}
+[data-testid="stMetricLabel"]{color:#AFC2E8!important;font-weight:700!important}
+[data-testid="stMetricValue"]{color:#FFFFFF!important;font-weight:850!important}
+[data-testid="stMetricDelta"]{font-weight:700!important}
+.stTabs [data-baseweb="tab-list"]{gap:7px;background:rgba(16,27,57,.88);padding:8px;border-radius:15px;border:1px solid rgba(104,148,255,.25);flex-wrap:wrap}
+.stTabs [data-baseweb="tab"]{height:42px;border-radius:10px;padding:0 13px;color:#AFC1E4;font-weight:700;background:transparent}
+.stTabs [aria-selected="true"]{background:linear-gradient(110deg,#176BDE,#713DE0)!important;color:#FFFFFF!important;box-shadow:0 0 18px rgba(65,112,255,.32)}
+[data-testid="stPlotlyChart"],[data-testid="stDataFrame"],[data-testid="stTable"]{background:linear-gradient(145deg,rgba(20,31,64,.84),rgba(10,18,41,.92));border:1px solid rgba(93,143,255,.25);border-radius:16px;padding:8px;box-shadow:0 8px 26px rgba(0,0,0,.20)}
+[data-testid="stDataFrame"]{overflow:hidden}
+[data-testid="stDataFrame"] [role="columnheader"]{background:#172A52!important;color:#EAF2FF!important;font-weight:800!important}
+[data-testid="stDataFrame"] [role="gridcell"]{background:#0E1935!important;color:#DCE7FF!important}
+[data-testid="stExpander"]{border:1px solid rgba(105,151,255,.28);border-radius:13px;background:rgba(17,28,58,.72)}
+[data-testid="stExpander"] summary{font-weight:750;color:#EAF2FF}
+[data-testid="stAlert"]{border-radius:13px;background:rgba(22,39,78,.8);border:1px solid rgba(100,150,255,.25)}
+.stButton>button,.stDownloadButton>button{border-radius:11px;font-weight:800;border:1px solid #398AFF;background:linear-gradient(105deg,#176BDE,#783FE0);color:white;min-height:42px;box-shadow:0 0 16px rgba(54,124,255,.20)}
+.stButton>button:hover,.stDownloadButton>button:hover{border-color:#42D9FF;background:linear-gradient(105deg,#2387F5,#9557F5);color:#fff;box-shadow:0 0 22px rgba(67,155,255,.38)}
+hr{border-color:rgba(111,153,255,.22)}
+.apl-hero{background:radial-gradient(circle at 85% 20%,rgba(150,76,255,.42),transparent 28%),linear-gradient(112deg,#081A43 0%,#123D83 48%,#351B70 100%);border:1px solid rgba(99,171,255,.42);border-radius:22px;padding:25px 29px;color:white;margin:0 0 18px;box-shadow:0 12px 38px rgba(15,75,190,.25),inset 0 1px 0 rgba(255,255,255,.12);position:relative;overflow:hidden}
+.apl-hero:after{content:"";position:absolute;width:300px;height:300px;right:-75px;top:-160px;border:1px solid rgba(255,255,255,.25);border-radius:50%;box-shadow:0 0 0 28px rgba(255,255,255,.045),0 0 0 62px rgba(255,255,255,.035),0 0 55px rgba(65,177,255,.25)}
+.apl-hero .eyebrow{font-size:11px;font-weight:900;letter-spacing:.18em;color:#73E8FF;text-transform:uppercase}
+.apl-hero .headline{font-size:30px;line-height:1.2;font-weight:900;margin:5px 0 6px;color:#fff}
+.apl-hero .subline{font-size:13px;color:#D9E7FF}
+.apl-section-banner{padding:13px 17px;margin:5px 0 16px;border-radius:13px;background:linear-gradient(100deg,rgba(22,94,194,.28),rgba(111,55,190,.25),rgba(12,157,167,.18));border:1px solid rgba(104,164,255,.34);border-left:4px solid #36D7FF;color:#EAF3FF;font-size:13px;font-weight:850;letter-spacing:.045em;box-shadow:0 5px 20px rgba(0,0,0,.13)}
+.geo-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;margin:8px 0 14px;border-radius:12px;background:linear-gradient(100deg,rgba(32,102,190,.22),rgba(121,64,197,.18));border:1px solid var(--line);border-left:4px solid var(--cyan);color:#F2F7FF;font-weight:850;letter-spacing:.045em;font-size:13px}
+.geo-heading small{color:#AFC2E8;font-size:11px;font-weight:650}
+.apl-kpi{min-height:126px;padding:19px 20px;border-radius:18px;color:#fff!important;box-shadow:0 10px 28px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.22);position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.25);transition:transform .2s ease,box-shadow .2s ease}
+.apl-kpi:hover{transform:translateY(-4px);box-shadow:0 14px 34px rgba(30,100,240,.24),0 0 22px rgba(75,145,255,.18)}
+.apl-kpi:after{content:"";position:absolute;width:145px;height:145px;right:-42px;top:-68px;border:1px solid rgba(255,255,255,.28);border-radius:50%;box-shadow:0 0 0 18px rgba(255,255,255,.07),0 0 35px rgba(255,255,255,.10)}
+.apl-kpi-label{color:rgba(255,255,255,.91)!important;font-size:11px;font-weight:850;letter-spacing:.09em;text-transform:uppercase}
+.apl-kpi-value{color:#fff!important;font-size:clamp(22px,2.1vw,31px);line-height:1.25;font-weight:900;letter-spacing:-.04em;margin-top:13px;overflow-wrap:anywhere;text-shadow:0 2px 12px rgba(0,0,0,.16)}
+.apl-kpi-revenue{background:linear-gradient(125deg,#0757C9,#168DEB 58%,#21C9E8)}
+.apl-kpi-profit{background:linear-gradient(125deg,#087D67,#0DBE91 58%,#43E6B4)}
+.apl-kpi-margin{background:linear-gradient(125deg,#5725B9,#8549E8 58%,#BD68FF)}
+.apl-kpi-records{background:linear-gradient(125deg,#263C91,#4269D9 58%,#638CFF)}
+.apl-kpi-customers{background:linear-gradient(125deg,#087D9B,#10AFC4 58%,#38D7E8)}
+.apl-kpi-products{background:linear-gradient(125deg,#A83278,#E0449B 58%,#FF79B7)}
+[data-baseweb="select"]>div,[data-baseweb="input"]>div,[data-baseweb="textarea"]>div{background:#111D3B!important;border-color:#344B7C!important;color:#F3F7FF!important}
+input,textarea{color:#F3F7FF!important}
+@media(max-width:900px){.block-container{padding-left:1rem;padding-right:1rem}.apl-hero .headline{font-size:22px}.stTabs [data-baseweb="tab"]{padding:0 9px;font-size:12px}}
 </style>
 """, unsafe_allow_html=True)
 
@@ -232,6 +183,7 @@ def grouped_metrics(frame, group_col):
     return result
 with tabs[0]:
     st.subheader('Executive Performance Overview')
+    st.markdown('<div class="apl-section-banner">01 · EXECUTIVE SCORECARD &amp; BUSINESS PERFORMANCE</div>', unsafe_allow_html=True)
     a, b = st.columns(2)
     with a:
         segment_data = grouped_metrics(filtered, 'Customer Segment')
@@ -250,6 +202,7 @@ with tabs[0]:
     st.info(f'Total quantity in current selection: {quantity:,.0f}. Revenue and profit are aggregated from the supplied source fields.')
 with tabs[1]:
     st.subheader('Customer Profitability Intelligence')
+    st.markdown('<div class="apl-section-banner">02 · CUSTOMER VALUE, PROFITABILITY &amp; ACCOUNT RISK</div>', unsafe_allow_html=True)
     customer = filtered.groupby('Customer_Key', as_index=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
     customer['Profit Margin (%)'] = (customer['Profit'] / customer['Revenue'].replace(0, pd.NA) * 100).fillna(0)
     max_positive_customer_profit = customer.loc[customer['Profit'] > 0, 'Profit'].max()
@@ -276,6 +229,7 @@ with tabs[1]:
     st.caption('Customer_Key is generated for analysis. Names, original IDs and contact/location details are not shown.')
 with tabs[2]:
     st.subheader('Product and Category Performance')
+    st.markdown('<div class="apl-section-banner">03 · PRODUCT CONTRIBUTION &amp; CATEGORY MARGIN</div>', unsafe_allow_html=True)
     product = grouped_metrics(filtered, 'Product Name')
     category = grouped_metrics(filtered, 'Category Name')
     eligible_categories = category[category['Revenue'] > 0]
@@ -302,6 +256,7 @@ with tabs[2]:
     st.dataframe(category.sort_values('Profit', ascending=False), use_container_width=True)
 with tabs[3]:
     st.subheader('Discount Impact Diagnostics')
+    st.markdown('<div class="apl-section-banner">04 · DISCOUNT BANDS &amp; OBSERVED MARGIN DIFFERENCES</div>', unsafe_allow_html=True)
     discount = filtered.copy()
     bins = [-0.001, 0, 5, 10, 15, 20, 25.001]
     labels = ['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–25%']
@@ -331,6 +286,7 @@ with tabs[3]:
     st.warning('Discount-band results show observed association only. They do not prove that discounts caused a change in profit. A what-if profit simulation is not included because a validated profit recalculation formula is not established in this project.')
 with tabs[4]:
     st.subheader('Market, Region & Country Intelligence')
+    st.markdown('<div class="apl-section-banner">05 · GEOGRAPHIC REVENUE, PROFIT &amp; MARGIN</div>', unsafe_allow_html=True)
     st.caption('Explore geographic performance through revenue scale, profit contribution and weighted profitability. All figures respond to the sidebar filters.')
 
     # Consistent visual treatment for the geographic charts.
@@ -432,6 +388,7 @@ with tabs[4]:
     show_geo_level('Order Country', 'Country', 'country', 12)
 with tabs[5]:
     st.subheader('Delivery and Shipping Performance')
+    st.markdown('<div class="apl-section-banner">06 · DELIVERY RELIABILITY &amp; SHIPPING DURATION</div>', unsafe_allow_html=True)
     delivery = grouped_metrics(filtered, 'Delivery Status')
     shipping = grouped_metrics(filtered, 'Shipping Mode')
     a, b = st.columns(2)
@@ -456,6 +413,7 @@ with tabs[5]:
     st.caption('No separate shipping-cost field is available in the source. This section analyzes delivery status and shipping duration, not shipping cost.')
 with tabs[6]:
     st.subheader('Business Insights and Management Review')
+    st.markdown('<div class="apl-section-banner">07 · MANAGEMENT FINDINGS &amp; ACTION AREAS</div>', unsafe_allow_html=True)
     full_customer = df.groupby('Customer_Key')['Order Profit Per Order'].sum()
     full_product = df.groupby('Product Name')['Order Profit Per Order'].sum()
     full_market = grouped_metrics(df, 'Market').sort_values('Profit', ascending=False)
@@ -473,6 +431,7 @@ with tabs[6]:
     st.caption('These are diagnostic recommendations based on the supplied dataset. No causal claims or shipping-cost conclusions are made.')
 with tabs[7]:
     st.subheader('Source Data Quality')
+    st.markdown('<div class="apl-section-banner">08 · DATA QUALITY, VALIDATION &amp; AUDIT EVIDENCE</div>', unsafe_allow_html=True)
     q1, q2, q3, q4 = st.columns(4)
     q1.metric('Dashboard Rows', f'{len(df):,}')
     q2.metric('Privacy-safe Columns', f'{source_column_count:,}')
