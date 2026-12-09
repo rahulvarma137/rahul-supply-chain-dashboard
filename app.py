@@ -3,6 +3,88 @@ import streamlit as st
 import pandas as pd
 import plotly.express as px
 st.set_page_config(page_title='APL Logistics | Supply Chain Intelligence', page_icon='📊', layout='wide')
+
+st.markdown("""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap');
+:root {
+  --apl-navy: #10243A;
+  --apl-blue: #1769AA;
+  --apl-teal: #0F9D91;
+  --apl-ink: #172B45;
+  --apl-muted: #64748B;
+  --apl-line: #E4EAF2;
+  --apl-bg: #F3F6FA;
+}
+html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
+.stApp { background: var(--apl-bg); color: var(--apl-ink); }
+[data-testid="stHeader"] { background: rgba(243,246,250,.92); }
+.block-container { padding-top: 1.35rem; padding-bottom: 2.2rem; max-width: 1600px; }
+[data-testid="stSidebar"] {
+  background: linear-gradient(180deg, #10243A 0%, #142F4B 58%, #0D1D30 100%);
+  border-right: 1px solid rgba(255,255,255,.08);
+}
+[data-testid="stSidebar"] * { color: #EAF1F8 !important; }
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #D2DFEC !important; }
+[data-testid="stSidebar"] label { font-weight: 600 !important; font-size: .88rem !important; }
+[data-testid="stSidebar"] [data-baseweb="tag"] { background: #1769AA !important; }
+[data-testid="stSidebar"] [data-baseweb="select"] > div,
+[data-testid="stSidebar"] [data-testid="stMultiSelect"] > div { border-radius: 10px; }
+h1 { color: var(--apl-navy) !important; font-weight: 800 !important; letter-spacing: -.035em; }
+h2, h3 { color: var(--apl-navy) !important; font-weight: 750 !important; letter-spacing: -.02em; }
+[data-testid="stMetric"] {
+  background: #FFFFFF; border: 1px solid var(--apl-line); border-radius: 15px;
+  padding: 16px 18px; box-shadow: 0 4px 16px rgba(20,45,75,.055);
+}
+[data-testid="stMetricLabel"] { color: #60738A !important; font-weight: 650 !important; }
+[data-testid="stMetricValue"] { color: #102D4C !important; font-weight: 800 !important; }
+[data-testid="stMetricDelta"] { font-weight: 650 !important; }
+.stTabs [data-baseweb="tab-list"] {
+  gap: 7px; background: #E9EFF6; padding: 7px; border-radius: 13px;
+  border: 1px solid #DDE6F0;
+}
+.stTabs [data-baseweb="tab"] {
+  height: 43px; border-radius: 9px; padding: 0 14px; color: #486078;
+  font-weight: 650; background: transparent;
+}
+.stTabs [aria-selected="true"] {
+  background: #FFFFFF !important; color: #145B91 !important;
+  box-shadow: 0 2px 8px rgba(16,36,58,.10);
+}
+[data-testid="stPlotlyChart"], [data-testid="stDataFrame"], [data-testid="stTable"] {
+  background: #FFFFFF; border: 1px solid var(--apl-line); border-radius: 14px;
+  padding: 7px; box-shadow: 0 3px 13px rgba(20,45,75,.04);
+}
+[data-testid="stAlert"] { border-radius: 12px; }
+.stButton > button, .stDownloadButton > button {
+  border-radius: 10px; font-weight: 700; border: 1px solid #1769AA;
+  background: #1769AA; color: white; min-height: 42px;
+}
+.stButton > button:hover, .stDownloadButton > button:hover {
+  background: #0F527F; border-color: #0F527F; color: white;
+}
+hr { border-color: #DCE5EF; }
+.apl-hero {
+  background: linear-gradient(112deg, #10243A 0%, #17466C 62%, #0E7C83 100%);
+  border-radius: 18px; padding: 23px 27px; color: white; margin: 0 0 18px 0;
+  box-shadow: 0 10px 28px rgba(16,36,58,.15); position: relative; overflow: hidden;
+}
+.apl-hero:after {
+  content: ""; position: absolute; width: 280px; height: 280px; right: -75px; top: -145px;
+  border: 1px solid rgba(255,255,255,.15); border-radius: 50%;
+  box-shadow: 0 0 0 28px rgba(255,255,255,.035), 0 0 0 58px rgba(255,255,255,.025);
+}
+.apl-hero .eyebrow { font-size: 11px; font-weight: 800; letter-spacing: .16em; color: #9DDDD8; text-transform: uppercase; }
+.apl-hero .headline { font-size: 27px; line-height: 1.2; font-weight: 800; margin: 5px 0 6px; color: #FFFFFF; }
+.apl-hero .subline { font-size: 13px; color: #D7E7F3; }
+.apl-section-note { color: #6B7E93; font-size: 12px; margin-top: -7px; }
+@media (max-width: 900px) {
+  .block-container { padding-left: 1rem; padding-right: 1rem; }
+  .apl-hero .headline { font-size: 21px; }
+}
+</style>
+""", unsafe_allow_html=True)
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_CANDIDATES = [os.path.join(BASE_DIR, 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'data', 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'APL_Logistics.csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics.csv')]
 PRIVATE_COLUMNS = ['Customer Fname', 'Customer Lname', 'Customer Street', 'Customer Zipcode', 'Customer City', 'Customer State', 'Customer Country', 'Customer Id', 'Order Customer Id', 'Latitude', 'Longitude']
@@ -37,8 +119,13 @@ def load_data(path):
     data.attrs['source_column_count'] = source_column_count
     return data
 data_path = next((p for p in DATA_CANDIDATES if os.path.exists(p)), None)
-st.title('📊 APL Logistics | Supply Chain Intelligence')
-st.caption('Customer Profitability • Product Performance • Discount Diagnostics • Market & Operations')
+st.markdown('''
+<div class="apl-hero">
+  <div class="eyebrow">APL LOGISTICS · KWE GROUP</div>
+  <div class="headline">Supply Chain Intelligence</div>
+  <div class="subline">Customer Profitability&nbsp;&nbsp;·&nbsp;&nbsp;Product Performance&nbsp;&nbsp;·&nbsp;&nbsp;Discount Diagnostics&nbsp;&nbsp;·&nbsp;&nbsp;Market &amp; Operations</div>
+</div>
+''', unsafe_allow_html=True)
 if data_path is None:
     st.error('APL_Logistics_Public_Safe.csv.gz not found. Put the privacy-safe CSV beside app.py, or inside the data/ folder.')
     st.stop()
@@ -50,7 +137,15 @@ except Exception as exc:
 duplicate_count = int(df.duplicated().sum())
 missing_count = int(df.isna().sum().sum())
 source_column_count = int(df.attrs.get('source_column_count', len(df.columns) - 2))
-st.sidebar.header('Client Analysis Filters')
+st.sidebar.markdown('''
+<div style="padding:8px 2px 17px 2px;">
+  <div style="font-size:23px;font-weight:800;letter-spacing:-.04em;color:#FFFFFF;">APL <span style="color:#72D5C8;">LOGISTICS</span></div>
+  <div style="font-size:10px;letter-spacing:.16em;color:#AFC4D8;font-weight:700;">SUPPLY CHAIN INTELLIGENCE</div>
+  <div style="height:1px;background:rgba(255,255,255,.18);margin-top:15px;"></div>
+</div>
+''', unsafe_allow_html=True)
+st.sidebar.header('Analysis Filters')
+st.sidebar.caption('Refine the dashboard using the filters below.')
 
 def options_for(col):
     vals = df[col].dropna().unique().tolist()
@@ -321,4 +416,9 @@ with tabs[7]:
     st.download_button('Download privacy-safe filtered CSV', data=safe_view.to_csv(index=False).encode('utf-8-sig'), file_name='APL_Logistics_Filtered_Privacy_Safe.csv', mime='text/csv')
     st.caption('Explorer preview is limited to 1,000 rows for performance. The download contains all filtered rows, excluding direct customer identifiers and location details.')
 st.divider()
-st.caption('APL Logistics Supply Chain Intelligence | Python • Pandas • Streamlit • Plotly')
+st.markdown('''
+<div style="text-align:center;padding:15px 0 4px;color:#718198;font-size:11px;">
+  <b style="color:#294966;">APL LOGISTICS · SUPPLY CHAIN INTELLIGENCE</b><br>
+  Decision Support &amp; Profitability Analytics
+</div>
+''', unsafe_allow_html=True)
