@@ -94,3 +94,125 @@ with tabs[0]:
     with a:
         segment_data = grouped_metrics(filtered, 'Customer Segment')
         melted = segment_data.melt(id_vars='Customer Segment', value_vars=['Revenue', 'Profit'], var_name='Metric', value_name='Amount')
+        st.plotly_chart(px.bar(melted, x='Customer Segment', y='Amount', color='Metric', barmode='group', title='Revenue vs Profit by Customer Segment'), use_container_width=True, key='plotly_chart_1')
+    with b:
+        profit_status = pd.DataFrame({'Profit Status': ['Positive Profit', 'Negative Profit', 'Zero Profit'], 'Records': [int((filtered['Order Profit Per Order'] > 0).sum()), int((filtered['Order Profit Per Order'] < 0).sum()), int((filtered['Order Profit Per Order'] == 0).sum())]})
+        st.plotly_chart(px.pie(profit_status, names='Profit Status', values='Records', title='Record-level Profit Distribution'), use_container_width=True, key='plotly_chart_2')
+    c, d = st.columns(2)
+    with c:
+        market_data = grouped_metrics(filtered, 'Market')
+        st.plotly_chart(px.bar(market_data, x='Market', y='Revenue', color='Market', title='Revenue by Market'), use_container_width=True, key='plotly_chart_3')
+    with d:
+        delivery_data = grouped_metrics(filtered, 'Delivery Status')
+        st.plotly_chart(px.bar(delivery_data, x='Delivery Status', y='Records', color='Delivery Status', title='Records by Delivery Status'), use_container_width=True, key='plotly_chart_4')
+    st.info(f'Total quantity in current selection: {quantity:,.0f}. Revenue and profit are aggregated from the supplied source fields.')
+with tabs[1]:
+    st.subheader('Customer Profitability Intelligence')
+    customer = filtered.groupby('Customer_Key', as_index=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
+    customer['Profit Margin (%)'] = (customer['Profit'] / customer['Revenue'].replace(0, pd.NA) * 100).fillna(0)
+    customer['Profit Status'] = customer['Profit'].map(lambda x: 'Profitable' if x > 0 else 'Loss-making' if x < 0 else 'Zero profit')
+    a, b = st.columns(2)
+    with a:
+        st.plotly_chart(px.bar(customer.nlargest(10, 'Profit').sort_values('Profit'), x='Profit', y='Customer_Key', orientation='h', title='Top 10 Customers by Profit (Anonymized Key)'), use_container_width=True, key='plotly_chart_5')
+    with b:
+        st.plotly_chart(px.bar(customer.nsmallest(10, 'Profit').sort_values('Profit'), x='Profit', y='Customer_Key', orientation='h', title='Bottom 10 Customers by Profit (Anonymized Key)'), use_container_width=True, key='plotly_chart_6')
+    status_counts = customer['Profit Status'].value_counts().rename_axis('Status').reset_index(name='Customers')
+    st.plotly_chart(px.bar(status_counts, x='Status', y='Customers', title='Customer Profitability Groups'), use_container_width=True, key='plotly_chart_7')
+    st.dataframe(customer.sort_values('Profit', ascending=False), use_container_width=True)
+    st.caption('Customer_Key is generated for analysis. Names, original IDs and contact/location details are not shown.')
+with tabs[2]:
+    st.subheader('Product and Category Performance')
+    product = grouped_metrics(filtered, 'Product Name')
+    category = grouped_metrics(filtered, 'Category Name')
+    a, b = st.columns(2)
+    with a:
+        st.plotly_chart(px.bar(product.nlargest(10, 'Revenue').sort_values('Revenue'), x='Revenue', y='Product Name', orientation='h', title='Top 10 Products by Revenue'), use_container_width=True, key='plotly_chart_8')
+    with b:
+        st.plotly_chart(px.bar(product.nsmallest(10, 'Profit').sort_values('Profit'), x='Profit', y='Product Name', orientation='h', title='10 Lowest-Profit Products'), use_container_width=True, key='plotly_chart_9')
+    st.plotly_chart(px.bar(category.sort_values('Profit'), x='Profit', y='Category Name', orientation='h', color='Profit Margin (%)', title='Category Profit and Margin'), use_container_width=True, key='plotly_chart_10')
+    st.subheader('Detailed Product Table')
+    st.dataframe(product.sort_values('Profit', ascending=False), use_container_width=True)
+    st.subheader('Detailed Category Table')
+    st.dataframe(category.sort_values('Profit', ascending=False), use_container_width=True)
+with tabs[3]:
+    st.subheader('Discount Impact Diagnostics')
+    discount = filtered.copy()
+    bins = [-0.001, 0, 5, 10, 15, 20, 25.001]
+    labels = ['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–25%']
+    discount['Discount Band'] = pd.cut(discount['Discount (%)'], bins=bins, labels=labels)
+    summary = discount.groupby('Discount Band', observed=False).agg(Records=('Sales', 'size'), Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum')).reset_index()
+    summary['Profit Margin (%)'] = (summary['Profit'] / summary['Revenue'].replace(0, pd.NA) * 100).fillna(0)
+    st.plotly_chart(px.bar(summary, x='Discount Band', y='Profit Margin (%)', title='Profit Margin by Discount Band', text_auto='.2f'), use_container_width=True, key='plotly_chart_11')
+    st.dataframe(summary, use_container_width=True)
+    st.warning('Discount-band results show observed association only. They do not prove that discounts caused a change in profit. A what-if profit simulation is not included because a validated profit recalculation formula is not established in this project.')
+with tabs[4]:
+    st.subheader('Market, Region and Country Performance')
+    for col_name, title in [('Market', 'Market'), ('Order Region', 'Region'), ('Order Country', 'Country')]:
+        section = grouped_metrics(filtered, col_name)
+        st.markdown(f'**{title}-wise Revenue and Profit**')
+        left, right = st.columns(2)
+        with left:
+            st.plotly_chart(px.bar(section.nlargest(12, 'Revenue').sort_values('Revenue'), x='Revenue', y=col_name, orientation='h', title=f'Top {min(12, len(section))} {title}s by Revenue'), use_container_width=True, key=f'plotly_chart_12_{col_name}')
+        with right:
+            st.plotly_chart(px.bar(section.nlargest(12, 'Profit').sort_values('Profit'), x='Profit', y=col_name, orientation='h', title=f'Top {min(12, len(section))} {title}s by Profit'), use_container_width=True, key=f'plotly_chart_13_{col_name}')
+        st.dataframe(section.sort_values('Profit', ascending=False), use_container_width=True)
+with tabs[5]:
+    st.subheader('Delivery and Shipping Performance')
+    delivery = grouped_metrics(filtered, 'Delivery Status')
+    shipping = grouped_metrics(filtered, 'Shipping Mode')
+    a, b = st.columns(2)
+    with a:
+        st.plotly_chart(px.bar(delivery, x='Delivery Status', y='Records', color='Delivery Status', title='Records by Delivery Status'), use_container_width=True, key='plotly_chart_14')
+    with b:
+        st.plotly_chart(px.bar(shipping, x='Shipping Mode', y='Profit', color='Shipping Mode', title='Profit by Shipping Mode'), use_container_width=True, key='plotly_chart_15')
+    st.markdown('**Actual vs Scheduled Shipping Duration**')
+    duration = filtered.groupby('Shipping Mode', as_index=False).agg(Actual_Days=('Days for shipping (real)', 'mean'), Scheduled_Days=('Days for shipment (scheduled)', 'mean'), Average_Delay=('Shipping Delay (Days)', 'mean'))
+    st.dataframe(duration, use_container_width=True)
+    delivery_mode = filtered.pivot_table(index='Shipping Mode', columns='Delivery Status', values='Sales', aggfunc='size', fill_value=0).reset_index()
+    for status in ['Late delivery', 'Advance shipping', 'Shipping on time', 'Shipping canceled']:
+        if status not in delivery_mode.columns:
+            delivery_mode[status] = 0
+    delivery_mode['Non-canceled Records'] = delivery_mode['Late delivery'] + delivery_mode['Advance shipping'] + delivery_mode['Shipping on time']
+    delivery_mode['Late Delivery (%)'] = (delivery_mode['Late delivery'] / delivery_mode['Non-canceled Records'].replace(0, pd.NA) * 100).fillna(0)
+    delivery_mode['Cancellation (%)'] = (delivery_mode['Shipping canceled'] / (delivery_mode['Non-canceled Records'] + delivery_mode['Shipping canceled']).replace(0, pd.NA) * 100).fillna(0)
+    st.markdown('**Late Delivery and Cancellation Rate by Shipping Mode**')
+    st.dataframe(delivery_mode[['Shipping Mode', 'Non-canceled Records', 'Late delivery', 'Shipping canceled', 'Late Delivery (%)', 'Cancellation (%)']], use_container_width=True)
+    st.plotly_chart(px.bar(delivery_mode, x='Shipping Mode', y='Late Delivery (%)', title='Late Delivery Rate by Shipping Mode (Canceled Excluded)', text_auto='.2f'), use_container_width=True, key='plotly_chart_16')
+    st.plotly_chart(px.bar(duration.melt(id_vars='Shipping Mode', value_vars=['Actual_Days', 'Scheduled_Days'], var_name='Duration Type', value_name='Average Days'), x='Shipping Mode', y='Average Days', color='Duration Type', barmode='group', title='Average Actual vs Scheduled Shipping Days'), use_container_width=True, key='plotly_chart_17')
+    st.caption('No separate shipping-cost field is available in the source. This section analyzes delivery status and shipping duration, not shipping cost.')
+with tabs[6]:
+    st.subheader('Business Insights and Management Review')
+    full_customer = df.groupby('Customer_Key')['Order Profit Per Order'].sum()
+    full_product = df.groupby('Product Name')['Order Profit Per Order'].sum()
+    full_market = grouped_metrics(df, 'Market').sort_values('Profit', ascending=False)
+    full_discount = df.copy()
+    full_discount['Discount Band'] = pd.cut(full_discount['Discount (%)'], bins=[-0.001, 0, 5, 10, 15, 20, 25.001], labels=['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–25%'])
+    disc_margin = full_discount.groupby('Discount Band', observed=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'))
+    disc_margin['Margin (%)'] = disc_margin['Profit'] / disc_margin['Revenue'] * 100
+    loss_customers = int((full_customer < 0).sum())
+    loss_products = int((full_product < 0).sum())
+    st.markdown(f"\n        - Overall revenue: **{df['Sales'].sum():,.2f}**\n        - Overall profit: **{df['Order Profit Per Order'].sum():,.2f}**\n        - Overall profit margin: **{df['Order Profit Per Order'].sum() / df['Sales'].sum() * 100:.2f}%**\n        - Customers with negative aggregate profit: **{loss_customers:,}**\n        - Products with negative aggregate profit: **{loss_products:,}**\n        - Highest-profit market in the full dataset: **{full_market.iloc[0]['Market']}**\n        - Discount-band margins should be reviewed as observational patterns, not causal effects.\n        ")
+    st.subheader('Discount Margin Reference')
+    st.dataframe(disc_margin.reset_index(), use_container_width=True)
+    st.subheader('Management Action Areas')
+    st.markdown('\n        1. Review customer accounts with sustained negative aggregate profit.\n        2. Review products with negative aggregate profit before assortment decisions.\n        3. Compare market and regional profitability, not revenue alone.\n        4. Review discount bands alongside margin and commercial context.\n        5. Monitor actual versus scheduled shipping duration and delivery status.\n        ')
+    st.caption('These are diagnostic recommendations based on the supplied dataset. No causal claims or shipping-cost conclusions are made.')
+with tabs[7]:
+    st.subheader('Source Data Quality')
+    q1, q2, q3, q4 = st.columns(4)
+    q1.metric('Source Rows', f'{len(df):,}')
+    q2.metric('Source Columns', f'{source_column_count:,}')
+    q3.metric('Missing Cells', f'{missing_count:,}')
+    q4.metric('Exact Duplicate Rows', f'{duplicate_count:,}')
+    missing_by_col = df.isna().sum()
+    missing_by_col = missing_by_col[missing_by_col > 0].rename('Missing Values').reset_index(name='Missing Values')
+    missing_by_col = missing_by_col.rename(columns={'index': 'Column'})
+    st.dataframe(missing_by_col, use_container_width=True)
+    st.subheader('Privacy-safe Filtered Data Explorer')
+    safe_view = filtered.drop(columns=[c for c in PRIVATE_COLUMNS if c in filtered.columns], errors='ignore')
+    st.write(f'Filtered rows available: {len(safe_view):,}')
+    st.dataframe(safe_view.head(1000), use_container_width=True)
+    st.download_button('Download privacy-safe filtered CSV', data=safe_view.to_csv(index=False).encode('utf-8-sig'), file_name='APL_Logistics_Filtered_Privacy_Safe.csv', mime='text/csv')
+    st.caption('Explorer preview is limited to 1,000 rows for performance. The download contains all filtered rows, excluding direct customer identifiers and location details.')
+st.divider()
+st.caption('APL Logistics Supply Chain Intelligence | Python • Pandas • Streamlit • Plotly')
