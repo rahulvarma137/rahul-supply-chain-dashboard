@@ -78,6 +78,29 @@ hr { border-color: #DCE5EF; }
 .apl-hero .headline { font-size: 27px; line-height: 1.2; font-weight: 800; margin: 5px 0 6px; color: #FFFFFF; }
 .apl-hero .subline { font-size: 13px; color: #D7E7F3; }
 .apl-section-note { color: #6B7E93; font-size: 12px; margin-top: -7px; }
+
+/* High-contrast premium KPI cards */
+.apl-kpi {
+  min-height: 118px; padding: 19px 20px; border-radius: 17px;
+  color: #FFFFFF !important; box-shadow: 0 9px 22px rgba(16,36,58,.14);
+  position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,.18);
+}
+.apl-kpi:after {
+  content: ""; position: absolute; width: 130px; height: 130px;
+  right: -42px; top: -62px; border: 1px solid rgba(255,255,255,.22);
+  border-radius: 50%; box-shadow: 0 0 0 17px rgba(255,255,255,.07);
+}
+.apl-kpi-label { color: rgba(255,255,255,.88) !important; font-size: 12px;
+  font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.apl-kpi-value { color: #FFFFFF !important; font-size: clamp(21px, 2vw, 29px);
+  line-height: 1.25; font-weight: 800; letter-spacing: -.035em;
+  margin-top: 12px; overflow-wrap: anywhere; }
+.apl-kpi-revenue { background: linear-gradient(120deg,#1769AA,#3298D5); }
+.apl-kpi-profit { background: linear-gradient(120deg,#087F5B,#20B486); }
+.apl-kpi-margin { background: linear-gradient(120deg,#6546A5,#9670D9); }
+.apl-kpi-records { background: linear-gradient(120deg,#263F5C,#426A91); }
+.apl-kpi-customers { background: linear-gradient(120deg,#087E8B,#20A7B2); }
+.apl-kpi-products { background: linear-gradient(120deg,#B85D16,#E99A36); }
 @media (max-width: 900px) {
   .block-container { padding-left: 1rem; padding-right: 1rem; }
   .apl-hero .headline { font-size: 21px; }
@@ -174,9 +197,25 @@ customers = filtered['Customer_Key'].nunique()
 product_count = filtered['Product Name'].nunique()
 quantity = filtered['Order Item Quantity'].sum()
 st.caption(f'Showing {records:,} of {len(df):,} source records after filters.')
-kpis = st.columns(6)
-for col, label, value in [(kpis[0], 'Revenue', f'{revenue:,.2f}'), (kpis[1], 'Profit', f'{profit:,.2f}'), (kpis[2], 'Profit Margin', f'{margin:.2f}%'), (kpis[3], 'Records', f'{records:,}'), (kpis[4], 'Customers', f'{customers:,}'), (kpis[5], 'Products', f'{product_count:,}')]:
-    col.metric(label, value)
+kpi_items = [
+    ('Revenue', f'{revenue:,.2f}', 'revenue'),
+    ('Profit', f'{profit:,.2f}', 'profit'),
+    ('Profit Margin', f'{margin:.2f}%', 'margin'),
+    ('Records', f'{records:,}', 'records'),
+    ('Customers', f'{customers:,}', 'customers'),
+    ('Products', f'{product_count:,}', 'products'),
+]
+for row_start in (0, 3):
+    kpi_cols = st.columns(3, gap='medium')
+    for col, (label, value, color_class) in zip(kpi_cols, kpi_items[row_start:row_start + 3]):
+        with col:
+            st.markdown(
+                f'<div class="apl-kpi apl-kpi-{color_class}">'
+                f'<div class="apl-kpi-label">{label}</div>'
+                f'<div class="apl-kpi-value">{value}</div>'
+                '</div>',
+                unsafe_allow_html=True
+            )
 tabs = st.tabs(['Executive Overview', 'Customer Intelligence', 'Product & Category', 'Discount Analyzer', 'Market & Geography', 'Delivery & Shipping', 'Business Insights', 'Data Quality & Explorer'])
 
 def grouped_metrics(frame, group_col):
