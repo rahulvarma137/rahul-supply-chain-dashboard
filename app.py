@@ -200,14 +200,120 @@ with tabs[6]:
 with tabs[7]:
     st.subheader('Source Data Quality')
     q1, q2, q3, q4 = st.columns(4)
-    q1.metric('Source Rows', f'{len(df):,}')
-    q2.metric('Source Columns', f'{source_column_count:,}')
-    q3.metric('Missing Cells', f'{missing_count:,}')
+    q1.metric('Dashboard Rows', f'{len(df):,}')
+    q2.metric('Privacy-safe Columns', f'{source_column_count:,}')
+    q3.metric('Missing Cells in Dashboard File', f'{missing_count:,}')
     q4.metric('Exact Duplicate Rows', f'{duplicate_count:,}')
+
+    st.info(
+        'The 15-step audit below is taken from the supplied Complete_15_Step_Data_Analytics_Report.xlsx. '
+        'That audit documents the original 40-column dataset. The dashboard uses the privacy-safe '
+        'version, where direct customer identifiers and location details are removed; therefore its '
+        'column count can differ from the 40-column audit workbook.'
+    )
+
+    st.subheader('Complete 15-Step Data Quality Audit')
+    audit_steps = pd.DataFrame([
+        [1, 'Dataset Loading', 'Loaded original CSV dataset', '180,519 rows and 40 columns', 'Dataset loaded'],
+        [2, 'Dataset Structure', 'Reviewed rows, columns and data types', '40 columns identified', 'Structure documented'],
+        [3, 'Missing Values', 'Checked missing data', '11 missing cells: 8 last names and 3 zipcodes', 'Preserved missing values'],
+        [4, 'Duplicate Analysis', 'Checked exact duplicate records', '0 exact duplicate rows', 'No rows deleted'],
+        [5, 'Unique Records', 'Reviewed repeated customer and product records', '20,652 customers and 118 products', 'Repeated records retained'],
+        [6, 'Column Analysis', 'Reviewed identical or potentially redundant columns', '4 identical column pairs identified', 'No columns deleted'],
+        [7, 'Numeric Validation', 'Reviewed numeric ranges and values', 'Numeric values checked', 'No unsupported corrections'],
+        [8, 'Business Logic', 'Checked delivery, status and profit relationships', 'Delivery risk matches delivery status', 'Relationship documented'],
+        [9, 'Inconsistent Values', 'Reviewed text and suspicious location values', '3 location records flagged for review', 'No guessed corrections'],
+        [10, 'Outlier Detection', 'Used IQR method', 'Outliers identified in sales, profit and discount', 'Outliers retained'],
+        [11, 'Standardization', 'Removed extra spaces and standardized text', '5 text columns standardized', 'Formatting cleaned'],
+        [12, 'Data Correction', 'Reviewed suspicious and missing records', 'No unsupported data corrections', 'Original evidence preserved'],
+        [13, 'Data Formatting', 'Validated numeric and identifier formats', 'Zipcode converted to text', 'Data types standardized'],
+        [14, 'Validation', 'Applied business rules and integrity checks', '8 business rules checked', 'Validation results recorded'],
+        [15, 'Final Quality', 'Reviewed final dataset quality', '180,519 rows and 40 columns', 'Final quality report prepared'],
+    ], columns=['Step', 'Step Name', 'Work Performed', 'Actual Findings', 'Decision'])
+    st.dataframe(audit_steps, use_container_width=True, hide_index=True)
+
+    with st.expander('Detailed Audit Evidence', expanded=False):
+        st.markdown('**Missing-value audit (original dataset)**')
+        st.dataframe(pd.DataFrame([
+            ['Customer Lname', 8],
+            ['Customer Zipcode', 3],
+        ], columns=['Column', 'Missing Records']), use_container_width=True, hide_index=True)
+
+        st.markdown('**Identical column pairs (all 180,519 rows matched)**')
+        st.dataframe(pd.DataFrame([
+            ['Benefit per order', 'Order Profit Per Order', 180519],
+            ['Sales per customer', 'Order Item Total', 180519],
+            ['Order Item Product Price', 'Product Price', 180519],
+            ['Customer Id', 'Order Customer Id', 180519],
+        ], columns=['Column 1', 'Column 2', 'Matching Records']), use_container_width=True, hide_index=True)
+        st.caption('The audit identified these pairs; no columns were deleted.')
+
+        st.markdown('**IQR outlier summary (original dataset)**')
+        outlier_summary = pd.DataFrame([
+            ['Sales', 488, 0.270],
+            ['Benefit per order', 18942, 10.493],
+            ['Order Item Discount', 7537, 4.175],
+            ['Order Item Discount Rate', 0, 0.000],
+            ['Order Item Profit Ratio', 17354, 9.613],
+            ['Order Item Quantity', 0, 0.000],
+            ['Days for shipping (real)', 0, 0.000],
+            ['Days for shipment (scheduled)', 0, 0.000],
+        ], columns=['Column', 'Outlier Records', 'Outlier Percentage'])
+        st.dataframe(outlier_summary, use_container_width=True, hide_index=True)
+        st.caption('Outliers were retained; they were not automatically removed.')
+
+        st.markdown('**Business-rule validation**')
+        business_validation = pd.DataFrame([
+            ['Sales >= 0', 0, 'PASS'],
+            ['Quantity between 1 and 5', 0, 'PASS'],
+            ['Discount Rate between 0 and 1', 0, 'PASS'],
+            ['Late Delivery Risk is 0 or 1', 0, 'PASS'],
+            ['Actual Shipping Days >= 0', 0, 'PASS'],
+            ['Scheduled Shipping Days >= 0', 0, 'PASS'],
+            ['Latitude between -90 and 90', 0, 'PASS'],
+            ['Longitude between -180 and 180', 0, 'PASS'],
+        ], columns=['Business Rule', 'Invalid Records', 'Status'])
+        st.dataframe(business_validation, use_container_width=True, hide_index=True)
+
+        st.markdown('**Formula audit (source formula reconciliation)**')
+        formula_audit = pd.DataFrame([
+            ['Profit formula matches (within 0.01)', 7677],
+            ['Profit formula mismatches', 172842],
+            ['Ratio formula matches (within 0.01)', 52593],
+            ['Ratio formula mismatches', 127926],
+            ['Maximum absolute profit difference', 750],
+            ['Maximum absolute ratio difference', 0.6874968748],
+        ], columns=['Metric', 'Value'])
+        st.dataframe(formula_audit, use_container_width=True, hide_index=True)
+        st.warning(
+            'The supplied audit reports substantial formula mismatches. The dashboard does not '
+            'recalculate or overwrite source profit values; confirm the official business formula '
+            'with the data owner before using a formula-based what-if simulation.'
+        )
+
+        st.markdown('**Final quality checks from the audit workbook**')
+        final_quality = pd.DataFrame([
+            ['Total Records', '180,519'],
+            ['Total Columns in original audit', '40'],
+            ['Total Missing Cells', '11'],
+            ['Duplicate Rows', '0'],
+            ['Numeric Columns', '20'],
+            ['Text Columns', '20'],
+            ['Original Shape Match', 'True'],
+            ['Column Names Match', 'True'],
+            ['Missing Values Preserved', 'True'],
+        ], columns=['Quality Metric', 'Result'])
+        st.dataframe(final_quality, use_container_width=True, hide_index=True)
+
+    st.subheader('Current Dashboard File: Missing Values')
     missing_by_col = df.isna().sum()
     missing_by_col = missing_by_col[missing_by_col > 0].rename('Missing Values').reset_index(name='Missing Values')
     missing_by_col = missing_by_col.rename(columns={'index': 'Column'})
-    st.dataframe(missing_by_col, use_container_width=True)
+    if missing_by_col.empty:
+        st.success('No missing values found in the current privacy-safe dashboard file.')
+    else:
+        st.dataframe(missing_by_col, use_container_width=True, hide_index=True)
+
     st.subheader('Privacy-safe Filtered Data Explorer')
     safe_view = filtered.drop(columns=[c for c in PRIVATE_COLUMNS if c in filtered.columns], errors='ignore')
     st.write(f'Filtered rows available: {len(safe_view):,}')
