@@ -244,7 +244,19 @@ with tabs[1]:
     st.subheader('Customer Profitability Intelligence')
     customer = filtered.groupby('Customer_Key', as_index=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
     customer['Profit Margin (%)'] = (customer['Profit'] / customer['Revenue'].replace(0, pd.NA) * 100).fillna(0)
+    max_positive_customer_profit = customer.loc[customer['Profit'] > 0, 'Profit'].max()
+    if pd.notna(max_positive_customer_profit) and max_positive_customer_profit > 0:
+        customer['Customer Value Index (CVI)'] = (customer['Profit'].clip(lower=0) / max_positive_customer_profit * 100).round(2)
+        avg_cvi = customer['Customer Value Index (CVI)'].mean()
+    else:
+        customer['Customer Value Index (CVI)'] = 0.0
+        avg_cvi = 0.0
     customer['Profit Status'] = customer['Profit'].map(lambda x: 'Profitable' if x > 0 else 'Loss-making' if x < 0 else 'Zero profit')
+    cv1, cv2, cv3 = st.columns(3)
+    cv1.metric('Average Customer Value Index', f'{avg_cvi:.2f}/100')
+    cv2.metric('Highest Customer CVI', f'{customer["Customer Value Index (CVI)"].max():.2f}/100' if len(customer) else 'N/A')
+    cv3.metric('Loss-making Customers', f'{int((customer["Profit"] < 0).sum()):,}')
+    st.caption('CVI = customer aggregate profit ÷ highest positive customer aggregate profit × 100. Negative-profit and zero-profit customers receive 0. CVI is a relative profitability score, not lifetime value.')
     a, b = st.columns(2)
     with a:
         st.plotly_chart(px.bar(customer.nlargest(10, 'Profit').sort_values('Profit'), x='Profit', y='Customer_Key', orientation='h', title='Top 10 Customers by Profit (Anonymized Key)'), use_container_width=True, key='plotly_chart_5')
@@ -258,6 +270,18 @@ with tabs[2]:
     st.subheader('Product and Category Performance')
     product = grouped_metrics(filtered, 'Product Name')
     category = grouped_metrics(filtered, 'Category Name')
+    eligible_categories = category[category['Revenue'] > 0]
+    if not eligible_categories.empty:
+        best_category_row = eligible_categories.loc[eligible_categories['Profit Margin (%)'].idxmax()]
+        best_category_name = str(best_category_row['Category Name'])
+        best_category_margin = float(best_category_row['Profit Margin (%)'])
+    else:
+        best_category_name, best_category_margin = 'N/A', 0.0
+    cat1, cat2, cat3 = st.columns(3)
+    cat1.metric('Highest Category Margin', f'{best_category_margin:.2f}%')
+    cat2.metric('Category', best_category_name)
+    cat3.metric('Categories Analyzed', f'{len(category):,}')
+    st.caption('Category Margin = category aggregate profit ÷ category aggregate revenue × 100. The highest-margin category is shown for the current filter selection.')
     a, b = st.columns(2)
     with a:
         st.plotly_chart(px.bar(product.nlargest(10, 'Revenue').sort_values('Revenue'), x='Revenue', y='Product Name', orientation='h', title='Top 10 Products by Revenue'), use_container_width=True, key='plotly_chart_8')
@@ -276,6 +300,24 @@ with tabs[3]:
     discount['Discount Band'] = pd.cut(discount['Discount (%)'], bins=bins, labels=labels)
     summary = discount.groupby('Discount Band', observed=False).agg(Records=('Sales', 'size'), Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum')).reset_index()
     summary['Profit Margin (%)'] = (summary['Profit'] / summary['Revenue'].replace(0, pd.NA) * 100).fillna(0)
+    no_discount = discount[discount['Discount (%)'].fillna(0) == 0]
+    with_discount = discount[discount['Discount (%)'].fillna(0) > 0]
+    no_discount_revenue = no_discount['Sales'].sum()
+    discounted_revenue = with_discount['Sales'].sum()
+    no_discount_margin = (no_discount['Order Profit Per Order'].sum() / no_discount_revenue * 100) if no_discount_revenue else None
+    discounted_margin = (with_discount['Order Profit Per Order'].sum() / discounted_revenue * 100) if discounted_revenue else None
+    if no_discount_margin is not None and discounted_margin is not None and no_discount_margin != 0:
+        discount_impact_ratio = ((no_discount_margin - discounted_margin) / abs(no_discount_margin)) * 100
+        impact_display = f'{discount_impact_ratio:.2f}%'
+        margin_gap = no_discount_margin - discounted_margin
+        gap_display = f'{margin_gap:.2f} pp'
+    else:
+        impact_display, gap_display = 'N/A', 'N/A'
+    di1, di2, di3 = st.columns(3)
+    di1.metric('Discount Impact Ratio', impact_display)
+    di2.metric('No-Discount Margin', f'{no_discount_margin:.2f}%' if no_discount_margin is not None else 'N/A')
+    di3.metric('Discounted Margin', f'{discounted_margin:.2f}%' if discounted_margin is not None else 'N/A')
+    st.caption(f'Discount Impact Ratio = (no-discount margin − discounted margin) ÷ |no-discount margin| × 100. Margin gap: {gap_display}. Positive values indicate lower observed margin in discounted records; this is association, not proof of causation.')
     st.plotly_chart(px.bar(summary, x='Discount Band', y='Profit Margin (%)', title='Profit Margin by Discount Band', text_auto='.2f'), use_container_width=True, key='plotly_chart_11')
     st.dataframe(summary, use_container_width=True)
     st.warning('Discount-band results show observed association only. They do not prove that discounts caused a change in profit. A what-if profit simulation is not included because a validated profit recalculation formula is not established in this project.')
