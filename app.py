@@ -362,126 +362,107 @@ with tabs[0]:
 
     st.divider()
 
-    # 04 — Premium Global World Treemap
-    st.markdown("### 04. Global Market & World Treemap")
-    st.caption(
-        "Global revenue hierarchy: World → Market → Region → Country. "
-        "Tile size represents revenue; colour represents profit margin."
-    )
+    # 04 — 
+            # PREMIUM 3D WORLD GLOBE — COUNTRY WISE
+            st.markdown("#### 🌍 3D GLOBAL COUNTRY PERFORMANCE")
 
-    geo_tree = filtered.groupby(
-        ['Market', 'Order Region', 'Order Country'],
-        as_index=False
-    ).agg(
-        Revenue=('Sales', 'sum'),
-        Profit=('Order Profit Per Order', 'sum'),
-        Records=('Sales', 'size'),
-        Quantity=('Order Item Quantity', 'sum')
-    )
-
-    geo_tree['Profit Margin (%)'] = (
-        geo_tree['Profit'] /
-        geo_tree['Revenue'].replace(0, pd.NA) * 100
-    ).fillna(0)
-
-    if not geo_tree.empty:
-        market_summary = grouped_metrics(filtered, 'Market')
-        region_summary = grouped_metrics(filtered, 'Order Region')
-        country_summary = grouped_metrics(filtered, 'Order Country')
-
-        top_market = (
-            market_summary.loc[market_summary['Revenue'].idxmax(), 'Market']
-            if not market_summary.empty else 'N/A'
-        )
-
-        g1, g2, g3, g4 = st.columns(4)
-
-        g1.metric("Global Revenue", f"{geo_tree['Revenue'].sum():,.0f}")
-        g2.metric("Markets", f"{geo_tree['Market'].nunique():,}")
-        g3.metric("Regions", f"{geo_tree['Order Region'].nunique():,}")
-        g4.metric("Countries", f"{geo_tree['Order Country'].nunique():,}")
-
-        st.markdown(f"""
-        <div style="
-            padding:13px 17px;
-            border-radius:12px;
-            margin:10px 0 15px;
-            background:linear-gradient(100deg,rgba(20,105,190,.25),rgba(130,65,210,.24));
-            border:1px solid rgba(91,170,255,.35);
-            border-left:4px solid #31D7FF;
-            color:#EAF3FF;font-size:13px;font-weight:750;">
-            GLOBAL REVENUE LEADER &nbsp;·&nbsp; {top_market}
-        </div>
-        """, unsafe_allow_html=True)
-
-        fig = px.treemap(
-            geo_tree,
-            path=[
-                px.Constant("WORLD"),
-                'Market',
-                'Order Region',
-                'Order Country'
-            ],
-            values='Revenue',
-            color='Profit Margin (%)',
-            color_continuous_scale=[
-                [0.00, '#FF4F78'],
-                [0.25, '#FFB84D'],
-                [0.50, '#536DFF'],
-                [0.75, '#31D7FF'],
-                [1.00, '#35E0B0']
-            ],
-            color_continuous_midpoint=0,
-            hover_data={
-                'Revenue': ':,.0f',
-                'Profit': ':,.0f',
-                'Profit Margin (%)': ':.2f',
-                'Records': ':,',
-                'Quantity': ':,'
-            },
-            title='WORLDWIDE REVENUE MAP — MARKET / REGION / COUNTRY'
-        )
-
-        fig.update_traces(
-            root_color='#101A36',
-            marker=dict(
-                line=dict(color='#101A36', width=2)
-            ),
-            textfont=dict(size=13, color='white'),
-            tiling=dict(packing='squarify', pad=3),
-            hovertemplate=(
-                '<b>%{label}</b><br>'
-                'Revenue: %{value:,.0f}<br>'
-                'Profit: %{customdata[1]:,.0f}<br>'
-                'Profit Margin: %{customdata[2]:.2f}%'
-                '<extra></extra>'
+            country_map = filtered.groupby(
+                'Order Country', as_index=False
+            ).agg(
+                Revenue=('Sales', 'sum'),
+                Profit=('Order Profit Per Order', 'sum'),
+                Quantity=('Order Item Quantity', 'sum')
             )
-        )
 
-        fig.update_layout(
-            height=680,
-            margin=dict(t=65, l=8, r=8, b=8),
-            paper_bgcolor='rgba(0,0,0,0)',
-            font=dict(color='#F4F7FF', family='Inter'),
-            coloraxis_colorbar=dict(
-                title='Profit Margin',
-                ticksuffix='%'
+            country_map['Margin'] = (
+                country_map['Profit'] /
+                country_map['Revenue'].replace(0, float('nan'))
+            ) * 100
+
+            country_map = country_map.dropna(
+                subset=['Order Country']
             )
-        )
 
-        st.plotly_chart(
-            fig,
-            use_container_width=True,
-            key='exec_global_world_treemap'
-        )
+            if not country_map.empty:
 
-        st.caption(
-            "Treemap is a hierarchical business view, not a geographic world map. "
-            "Filtered records determine which markets, regions and countries appear."
-        )
-    else:
-        st.info("No geographic data available for the current filters.")
-    # 05 — Regional Revenue Ranking
+                # Unique colour for each country
+                countries = country_map['Order Country'].astype(str).tolist()
+                palette = px.colors.sample_colorscale(
+                    'Turbo',
+                    [i / max(len(countries) - 1, 1)
+                     for i in range(len(countries))]
+                )
+                country_colors = dict(zip(countries, palette))
+
+                fig = px.choropleth(
+                    country_map,
+                    locations='Order Country',
+                    locationmode='country names',
+                    color='Order Country',
+                    color_discrete_map=country_colors,
+                    hover_name='Order Country',
+                    hover_data={
+                        'Revenue': ':,.2f',
+                        'Profit': ':,.2f',
+                        'Quantity': ':,.0f',
+                        'Margin': ':.2f',
+                        'Order Country': False
+                    },
+                    projection='orthographic',
+                    title='WORLDWIDE COUNTRY PERFORMANCE'
+                )
+
+                fig.update_geos(
+                    projection_type='orthographic',
+                    showocean=True,
+                    oceancolor='#071629',
+                    showland=True,
+                    landcolor='#17243B',
+                    showcountries=True,
+                    countrycolor='#8CA6C8',
+                    showcoastlines=True,
+                    coastlinecolor='#A8C7E8',
+                    showframe=False,
+                    bgcolor='rgba(0,0,0,0)'
+                )
+
+                fig.update_traces(
+                    marker_line_color='#D5E7FF',
+                    marker_line_width=0.45,
+                    hovertemplate=(
+                        '<b>%{hovertext}</b><br>'
+                        'Revenue: %{customdata[0]:,.2f}<br>'
+                        'Profit: %{customdata[1]:,.2f}<br>'
+                        'Quantity: %{customdata[2]:,.0f}<br>'
+                        'Margin: %{customdata[3]:.2f}%'
+                        '<extra></extra>'
+                    )
+                )
+
+                fig.update_layout(
+                    height=680,
+                    paper_bgcolor='rgba(0,0,0,0)',
+                    plot_bgcolor='rgba(0,0,0,0)',
+                    margin=dict(l=0, r=0, t=55, b=0),
+                    title_font=dict(size=19, color='#E5F3FF'),
+                    legend_title_text='Countries',
+                    geo=dict(
+                        bgcolor='rgba(0,0,0,0)',
+                        projection_rotation=dict(
+                            lon=10, lat=15, roll=0
+                        )
+                    )
+                )
+
+                st.plotly_chart(
+                    fig,
+                    use_container_width=True,
+                    key='exec_global_3d_country_globe'
+                )
+
+            else:
+                st.info("No country data available for the selected filters.")
+  # 05 — Regional Revenue Ranking
     st.markdown("### 05. Regional Revenue Performance")
     region_data = grouped_metrics(filtered, 'Order Region')
     region_top = region_data.nlargest(15, 'Revenue').sort_values('Revenue')
@@ -996,8 +977,7 @@ with tabs[0]:
         "Loss exposure is the absolute sum of negative-profit records. "
         "Customer and product risk counts use aggregate profit. "
         "Box plot shows record-level distribution; it is not a candlestick chart."
-    )
-with tabs[1]:
+    )with tabs[1]:
     st.subheader('Customer Profitability Intelligence')
     st.markdown('<div class="apl-section-banner">02 · CUSTOMER VALUE, PROFITABILITY &amp; ACCOUNT RISK</div>', unsafe_allow_html=True)
     customer = filtered.groupby('Customer_Key', as_index=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
