@@ -997,8 +997,7 @@ with tabs[0]:
         "Customer and product risk counts use aggregate profit. "
         "Box plot shows record-level distribution; it is not a candlestick chart."
     )
-    
-    with tabs[1]:
+     with tabs[1]:
     st.subheader('Customer Profitability Intelligence')
     st.markdown('<div class="apl-section-banner">02 · CUSTOMER VALUE, PROFITABILITY &amp; ACCOUNT RISK</div>', unsafe_allow_html=True)
     customer = filtered.groupby('Customer_Key', as_index=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
