@@ -79,6 +79,14 @@ hr { border-color: #DCE5EF; }
 .apl-hero .subline { font-size: 13px; color: #D7E7F3; }
 .apl-section-note { color: #6B7E93; font-size: 12px; margin-top: -7px; }
 
+.geo-heading {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  padding:13px 16px; margin:8px 0 14px; border-radius:12px;
+  background:linear-gradient(100deg,#E8F1F9,#F4F8FC);
+  border:1px solid #DCE7F1; border-left:4px solid #1769AA;
+  color:#10243A; font-weight:800; letter-spacing:.045em; font-size:13px;
+}
+.geo-heading small { color:#647B91; font-size:11px; font-weight:650; letter-spacing:0; }
 /* High-contrast premium KPI cards */
 .apl-kpi {
   min-height: 118px; padding: 19px 20px; border-radius: 17px;
@@ -322,16 +330,106 @@ with tabs[3]:
     st.dataframe(summary, use_container_width=True)
     st.warning('Discount-band results show observed association only. They do not prove that discounts caused a change in profit. A what-if profit simulation is not included because a validated profit recalculation formula is not established in this project.')
 with tabs[4]:
-    st.subheader('Market, Region and Country Performance')
-    for col_name, title in [('Market', 'Market'), ('Order Region', 'Region'), ('Order Country', 'Country')]:
-        section = grouped_metrics(filtered, col_name)
-        st.markdown(f'**{title}-wise Revenue and Profit**')
-        left, right = st.columns(2)
-        with left:
-            st.plotly_chart(px.bar(section.nlargest(12, 'Revenue').sort_values('Revenue'), x='Revenue', y=col_name, orientation='h', title=f'Top {min(12, len(section))} {title}s by Revenue'), use_container_width=True, key=f'plotly_chart_12_{col_name}')
-        with right:
-            st.plotly_chart(px.bar(section.nlargest(12, 'Profit').sort_values('Profit'), x='Profit', y=col_name, orientation='h', title=f'Top {min(12, len(section))} {title}s by Profit'), use_container_width=True, key=f'plotly_chart_13_{col_name}')
-        st.dataframe(section.sort_values('Profit', ascending=False), use_container_width=True)
+    st.subheader('Market, Region & Country Intelligence')
+    st.caption('Explore geographic performance through revenue scale, profit contribution and weighted profitability. All figures respond to the sidebar filters.')
+
+    # Consistent visual treatment for the geographic charts.
+    def geo_chart_style(fig, height=390):
+        fig.update_layout(
+            template='plotly_white',
+            height=height,
+            margin=dict(l=12, r=18, t=62, b=18),
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(0,0,0,0)',
+            font=dict(family='DM Sans, sans-serif', color='#20364F', size=12),
+            title=dict(x=0.02, xanchor='left', font=dict(size=16, color='#10243A')),
+            legend=dict(orientation='h', yanchor='bottom', y=1.02, x=1, xanchor='right'),
+            xaxis=dict(showgrid=True, gridcolor='#EAF0F6', zerolinecolor='#D8E2EC', title=None),
+            yaxis=dict(showgrid=False, title=None),
+            hoverlabel=dict(bgcolor='#10243A', font=dict(color='white', family='DM Sans'))
+        )
+        return fig
+
+    def show_geo_level(column, label, chart_key, top_n):
+        section = grouped_metrics(filtered, column)
+        section = section.sort_values('Revenue', ascending=False).reset_index(drop=True)
+        total_revenue = section['Revenue'].sum()
+        total_profit = section['Profit'].sum()
+        weighted_margin = total_profit / total_revenue * 100 if total_revenue else 0
+        leader = section.loc[section['Revenue'].idxmax(), column] if len(section) else 'N/A'
+        profit_leader = section.loc[section['Profit'].idxmax(), column] if len(section) else 'N/A'
+
+        st.markdown(f'<div class="geo-heading"><span>{label.upper()} PERFORMANCE</span><small>{len(section):,} geographic entities</small></div>', unsafe_allow_html=True)
+        m1, m2, m3, m4 = st.columns(4)
+        m1.metric(f'{label} Revenue', f'{total_revenue:,.0f}')
+        m2.metric(f'{label} Profit', f'{total_profit:,.0f}')
+        m3.metric('Weighted Profit Margin', f'{weighted_margin:.2f}%')
+        m4.metric('Revenue Leader', str(leader)[:22])
+        rev_top = section.nlargest(top_n, 'Revenue').sort_values('Revenue', ascending=True)
+        profit_top = section.nlargest(top_n, 'Profit').sort_values('Profit', ascending=True)
+        margin_pool = section[section['Revenue'] > 0].nlargest(top_n, 'Revenue').nlargest(min(top_n, len(section)), 'Profit Margin (%)').sort_values('Profit Margin (%)', ascending=True)
+
+        c1, c2 = st.columns(2, gap='large')
+        with c1:
+            fig_rev = px.bar(
+                rev_top, x='Revenue', y=column, orientation='h',
+                title=f'Top {min(top_n, len(section))} by Revenue',
+                text='Revenue', color_discrete_sequence=['#2878B5',
+                ], hover_data={'Profit':':,.0f', 'Profit Margin (%)':':.2f', 'Records':':,'}
+            )
+            fig_rev.update_traces(texttemplate='%{x:,.3s}', textposition='outside', cliponaxis=False, marker_line_width=0)
+            geo_chart_style(fig_rev, max(330, 30 * len(rev_top) + 100))
+            st.plotly_chart(fig_rev, use_container_width=True, key=f'geo_revenue_{chart_key}')
+        with c2:
+            fig_profit = px.bar(
+                profit_top, x='Profit', y=column, orientation='h',
+                title=f'Top {min(top_n, len(section))} by Profit',
+                text='Profit', color='Profit',
+                color_continuous_scale=['#D65B63', '#E8B34D', '#159B83'],
+                hover_data={'Revenue':':,.0f', 'Profit Margin (%)':':.2f', 'Records':':,'}
+            )
+            fig_profit.update_traces(texttemplate='%{x:,.3s}', textposition='outside', cliponaxis=False, marker_line_width=0)
+            geo_chart_style(fig_profit, max(330, 30 * len(profit_top) + 100))
+            st.plotly_chart(fig_profit, use_container_width=True, key=f'geo_profit_{chart_key}')
+
+        fig_margin = px.bar(
+            margin_pool, x='Profit Margin (%)', y=column, orientation='h',
+            title=f'Profit Margin — Selected Revenue Leaders',
+            text='Profit Margin (%)', color_discrete_sequence=['#0F9D91'],
+            hover_data={'Revenue':':,.0f', 'Profit':':,.0f', 'Records':':,'}
+        )
+        fig_margin.update_traces(texttemplate='%{x:.2f}%', textposition='outside', cliponaxis=False, marker_line_width=0)
+        geo_chart_style(fig_margin, max(300, 27 * len(margin_pool) + 100))
+        st.plotly_chart(fig_margin, use_container_width=True, key=f'geo_margin_{chart_key}')
+
+        with st.expander(f'View complete {label.lower()} performance table', expanded=False):
+            display = section.sort_values('Profit', ascending=False)
+            st.dataframe(
+                display,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    'Revenue': st.column_config.NumberColumn('Revenue', format='%.2f'),
+                    'Profit': st.column_config.NumberColumn('Profit', format='%.2f'),
+                    'Profit Margin (%)': st.column_config.NumberColumn('Profit Margin', format='%.2f%%'),
+                    'Records': st.column_config.NumberColumn('Records', format='%d'),
+                    'Quantity': st.column_config.NumberColumn('Quantity', format='%d')
+                }
+            )
+            st.download_button(
+                f'Download {label} performance CSV',
+                data=display.to_csv(index=False).encode('utf-8-sig'),
+                file_name=f'apl_{chart_key.lower()}_performance.csv',
+                mime='text/csv',
+                key=f'geo_download_{chart_key}'
+            )
+        st.caption(f'Highest revenue: {leader} · Highest profit: {profit_leader}. Margin is calculated as total profit ÷ total revenue, not an average of entity margins.')
+
+    show_geo_level('Market', 'Market', 'market', 5)
+    st.divider()
+    show_geo_level('Order Region', 'Region', 'region', 10)
+    st.divider()
+    show_geo_level('Order Country', 'Country', 'country', 12)
 with tabs[5]:
     st.subheader('Delivery and Shipping Performance')
     delivery = grouped_metrics(filtered, 'Delivery Status')
