@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.express as px
 st.set_page_config(page_title='APL Logistics | Supply Chain Intelligence', page_icon='📊', layout='wide')
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_CANDIDATES = [os.path.join(BASE_DIR, 'APL_Logistics_Public_Safe.csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics_Public_Safe.csv'), os.path.join(BASE_DIR, 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'APL_Logistics.csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics.csv')]
+DATA_CANDIDATES = [os.path.join(BASE_DIR, 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'data', 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'APL_Logistics.csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics.csv')]
 PRIVATE_COLUMNS = ['Customer Fname', 'Customer Lname', 'Customer Street', 'Customer Zipcode', 'Customer City', 'Customer State', 'Customer Country', 'Customer Id', 'Order Customer Id', 'Latitude', 'Longitude']
 REQUIRED_COLUMNS = ['Sales', 'Order Profit Per Order', 'Order Item Quantity', 'Product Name', 'Category Name', 'Market', 'Customer Segment', 'Delivery Status', 'Shipping Mode', 'Order Item Discount Rate', 'Order Region', 'Order Country', 'Order Status', 'Days for shipping (real)', 'Days for shipment (scheduled)']
 
@@ -40,7 +40,7 @@ data_path = next((p for p in DATA_CANDIDATES if os.path.exists(p)), None)
 st.title('📊 APL Logistics | Supply Chain Intelligence')
 st.caption('Customer Profitability • Product Performance • Discount Diagnostics • Market & Operations')
 if data_path is None:
-    st.error('APL_Logistics_Public_Safe.csv not found. Put the privacy-safe CSV beside app.py, or inside the data/ folder.')
+    st.error('APL_Logistics_Public_Safe.csv.gz not found. Put the privacy-safe CSV beside app.py, or inside the data/ folder.')
     st.stop()
 try:
     df = load_data(data_path)
