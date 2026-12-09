@@ -363,106 +363,106 @@ with tabs[0]:
     st.divider()
 
     # 04 — 
-            # PREMIUM 3D WORLD GLOBE — COUNTRY WISE
-            st.markdown("#### 🌍 3D GLOBAL COUNTRY PERFORMANCE")
+    # PREMIUM 3D WORLD GLOBE — COUNTRY WISE
+    st.markdown("#### 🌍 3D GLOBAL COUNTRY PERFORMANCE")
 
-            country_map = filtered.groupby(
-                'Order Country', as_index=False
-            ).agg(
-                Revenue=('Sales', 'sum'),
-                Profit=('Order Profit Per Order', 'sum'),
-                Quantity=('Order Item Quantity', 'sum')
+    country_map = filtered.groupby(
+        'Order Country', as_index=False
+    ).agg(
+        Revenue=('Sales', 'sum'),
+        Profit=('Order Profit Per Order', 'sum'),
+        Quantity=('Order Item Quantity', 'sum')
+    )
+
+    country_map['Margin'] = (
+        country_map['Profit'] /
+        country_map['Revenue'].replace(0, float('nan'))
+    ) * 100
+
+    country_map = country_map.dropna(
+        subset=['Order Country']
+    )
+
+    if not country_map.empty:
+
+        # Unique colour for each country
+        countries = country_map['Order Country'].astype(str).tolist()
+        palette = px.colors.sample_colorscale(
+            'Turbo',
+            [i / max(len(countries) - 1, 1)
+             for i in range(len(countries))]
+        )
+        country_colors = dict(zip(countries, palette))
+
+        fig = px.choropleth(
+            country_map,
+            locations='Order Country',
+            locationmode='country names',
+            color='Order Country',
+            color_discrete_map=country_colors,
+            hover_name='Order Country',
+            hover_data={
+                'Revenue': ':,.2f',
+                'Profit': ':,.2f',
+                'Quantity': ':,.0f',
+                'Margin': ':.2f',
+                'Order Country': False
+            },
+            projection='orthographic',
+            title='WORLDWIDE COUNTRY PERFORMANCE'
+        )
+
+        fig.update_geos(
+            projection_type='orthographic',
+            showocean=True,
+            oceancolor='#071629',
+            showland=True,
+            landcolor='#17243B',
+            showcountries=True,
+            countrycolor='#8CA6C8',
+            showcoastlines=True,
+            coastlinecolor='#A8C7E8',
+            showframe=False,
+            bgcolor='rgba(0,0,0,0)'
+        )
+
+        fig.update_traces(
+            marker_line_color='#D5E7FF',
+            marker_line_width=0.45,
+            hovertemplate=(
+                '<b>%{hovertext}</b><br>'
+                'Revenue: %{customdata[0]:,.2f}<br>'
+                'Profit: %{customdata[1]:,.2f}<br>'
+                'Quantity: %{customdata[2]:,.0f}<br>'
+                'Margin: %{customdata[3]:.2f}%'
+                '<extra></extra>'
             )
+        )
 
-            country_map['Margin'] = (
-                country_map['Profit'] /
-                country_map['Revenue'].replace(0, float('nan'))
-            ) * 100
-
-            country_map = country_map.dropna(
-                subset=['Order Country']
+        fig.update_layout(
+            height=680,
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(0,0,0,0)',
+            margin=dict(l=0, r=0, t=55, b=0),
+            title_font=dict(size=19, color='#E5F3FF'),
+            legend_title_text='Countries',
+            geo=dict(
+                bgcolor='rgba(0,0,0,0)',
+                projection_rotation=dict(
+                    lon=10, lat=15, roll=0
+                )
             )
+        )
 
-            if not country_map.empty:
+        st.plotly_chart(
+            fig,
+            use_container_width=True,
+            key='exec_global_3d_country_globe'
+        )
 
-                # Unique colour for each country
-                countries = country_map['Order Country'].astype(str).tolist()
-                palette = px.colors.sample_colorscale(
-                    'Turbo',
-                    [i / max(len(countries) - 1, 1)
-                     for i in range(len(countries))]
-                )
-                country_colors = dict(zip(countries, palette))
-
-                fig = px.choropleth(
-                    country_map,
-                    locations='Order Country',
-                    locationmode='country names',
-                    color='Order Country',
-                    color_discrete_map=country_colors,
-                    hover_name='Order Country',
-                    hover_data={
-                        'Revenue': ':,.2f',
-                        'Profit': ':,.2f',
-                        'Quantity': ':,.0f',
-                        'Margin': ':.2f',
-                        'Order Country': False
-                    },
-                    projection='orthographic',
-                    title='WORLDWIDE COUNTRY PERFORMANCE'
-                )
-
-                fig.update_geos(
-                    projection_type='orthographic',
-                    showocean=True,
-                    oceancolor='#071629',
-                    showland=True,
-                    landcolor='#17243B',
-                    showcountries=True,
-                    countrycolor='#8CA6C8',
-                    showcoastlines=True,
-                    coastlinecolor='#A8C7E8',
-                    showframe=False,
-                    bgcolor='rgba(0,0,0,0)'
-                )
-
-                fig.update_traces(
-                    marker_line_color='#D5E7FF',
-                    marker_line_width=0.45,
-                    hovertemplate=(
-                        '<b>%{hovertext}</b><br>'
-                        'Revenue: %{customdata[0]:,.2f}<br>'
-                        'Profit: %{customdata[1]:,.2f}<br>'
-                        'Quantity: %{customdata[2]:,.0f}<br>'
-                        'Margin: %{customdata[3]:.2f}%'
-                        '<extra></extra>'
-                    )
-                )
-
-                fig.update_layout(
-                    height=680,
-                    paper_bgcolor='rgba(0,0,0,0)',
-                    plot_bgcolor='rgba(0,0,0,0)',
-                    margin=dict(l=0, r=0, t=55, b=0),
-                    title_font=dict(size=19, color='#E5F3FF'),
-                    legend_title_text='Countries',
-                    geo=dict(
-                        bgcolor='rgba(0,0,0,0)',
-                        projection_rotation=dict(
-                            lon=10, lat=15, roll=0
-                        )
-                    )
-                )
-
-                st.plotly_chart(
-                    fig,
-                    use_container_width=True,
-                    key='exec_global_3d_country_globe'
-                )
-
-            else:
-                st.info("No country data available for the selected filters.")
-  # 05 — Regional Revenue Ranking
+    else:
+        st.info("No country data available for the selected filters.")
+    # 05 — Regional Revenue Ranking
     st.markdown("### 05. Regional Revenue Performance")
     region_data = grouped_metrics(filtered, 'Order Region')
     region_top = region_data.nlargest(15, 'Revenue').sort_values('Revenue')
@@ -977,7 +977,8 @@ with tabs[0]:
         "Loss exposure is the absolute sum of negative-profit records. "
         "Customer and product risk counts use aggregate profit. "
         "Box plot shows record-level distribution; it is not a candlestick chart."
-    )with tabs[1]:
+    )
+with tabs[1]:
     st.subheader('Customer Profitability Intelligence')
     st.markdown('<div class="apl-section-banner">02 · CUSTOMER VALUE, PROFITABILITY &amp; ACCOUNT RISK</div>', unsafe_allow_html=True)
     customer = filtered.groupby('Customer_Key', as_index=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
