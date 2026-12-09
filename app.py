@@ -182,7 +182,6 @@ def grouped_metrics(frame, group_col):
     result['Profit Margin (%)'] = (result['Profit'] / result['Revenue'].replace(0, pd.NA) * 100).fillna(0)
     return result
 with tabs[0]:
-   with tabs[0]:
     st.subheader('Executive Command Center')
     st.markdown(
         '<div class="apl-section-banner">01 · EXECUTIVE SCORECARD &amp; BUSINESS PERFORMANCE</div>',
@@ -199,27 +198,127 @@ with tabs[0]:
 
     st.divider()
 
-    # 02 — Segment Performance
+    # 02 —     # 02 — Premium Segment Intelligence
     st.markdown("### 02. Revenue & Profit by Customer Segment")
+    st.caption("Segment-level revenue scale, profit contribution and margin intelligence.")
+
     segment_data = grouped_metrics(filtered, 'Customer Segment')
-    melted = segment_data.melt(
-        id_vars='Customer Segment',
-        value_vars=['Revenue', 'Profit'],
-        var_name='Metric',
-        value_name='Amount'
-    )
-    fig = px.bar(
-        melted, x='Customer Segment', y='Amount',
-        color='Metric', barmode='group',
-        text_auto='.3s',
-        title='Segment Revenue vs Profit'
-    )
-    fig.update_layout(height=420)
-    st.plotly_chart(fig, use_container_width=True, key='exec_segment')
+    segment_data = segment_data.sort_values('Revenue', ascending=False)
 
-    st.divider()
+    segment_colors = {
+        'Consumer': '#31D7FF',
+        'Corporate': '#A56BFF',
+        'Home Office': '#35E0B0'
+    }
 
-    # 03 — Profit Health
+    if not segment_data.empty:
+        total_segment_revenue = segment_data['Revenue'].sum()
+
+        seg_cols = st.columns(min(3, len(segment_data)))
+
+        for col, (_, row) in zip(seg_cols, segment_data.iterrows()):
+            share = (
+                row['Revenue'] / total_segment_revenue * 100
+                if total_segment_revenue else 0
+            )
+            color = segment_colors.get(
+                str(row['Customer Segment']), '#4D8DFF'
+            )
+
+            with col:
+                st.markdown(f"""
+                <div style="
+                    background:linear-gradient(135deg,rgba(20,49,91,.98),rgba(36,25,83,.96));
+                    border:1px solid {color}88;
+                    border-left:4px solid {color};
+                    border-radius:17px;
+                    padding:19px;
+                    min-height:155px;
+                    box-shadow:0 9px 28px rgba(0,0,0,.25);
+                    margin-bottom:12px;">
+                    <div style="font-size:11px;color:#B9C9E8;font-weight:800;
+                                letter-spacing:1.2px;text-transform:uppercase;">
+                        {row['Customer Segment']}
+                    </div>
+                    <div style="font-size:25px;font-weight:900;color:{color};
+                                margin-top:12px;">
+                        {row['Revenue']:,.0f}
+                    </div>
+                    <div style="font-size:12px;color:#D8E5FF;margin-top:5px;">
+                        Revenue
+                    </div>
+                    <div style="display:flex;justify-content:space-between;
+                                margin-top:15px;font-size:12px;color:#D8E5FF;">
+                        <span>Profit: {row['Profit']:,.0f}</span>
+                        <span>Margin: {row['Profit Margin (%)']:.2f}%</span>
+                    </div>
+                    <div style="height:6px;background:#263858;border-radius:8px;
+                                margin-top:10px;overflow:hidden;">
+                        <div style="height:6px;width:{min(max(share, 0), 100):.2f}%;
+                                    background:{color};border-radius:8px;"></div>
+                    </div>
+                    <div style="font-size:10px;color:#AFC1E4;margin-top:5px;">
+                        Revenue contribution: {share:.1f}%
+                    </div>
+                </div>
+                """, unsafe_allow_html=True)
+
+        st.markdown("#### Segment Performance Analytics")
+        s1, s2 = st.columns(2, gap="large")
+
+        with s1:
+            fig = px.scatter(
+                segment_data,
+                x='Revenue',
+                y='Profit',
+                size='Records',
+                color='Customer Segment',
+                text='Customer Segment',
+                hover_data=['Quantity', 'Profit Margin (%)'],
+                color_discrete_map=segment_colors,
+                size_max=65,
+                title='Revenue vs Profit — Segment Bubble Analysis'
+            )
+            fig.update_traces(
+                textposition='top center',
+                marker=dict(line=dict(color='white', width=1.2), opacity=.9)
+            )
+            fig.update_layout(
+                height=440,
+                margin=dict(l=15, r=15, t=65, b=15)
+            )
+            st.plotly_chart(
+                fig, use_container_width=True, key='exec_segment_bubble'
+            )
+
+        with s2:
+            fig = px.bar(
+                segment_data.sort_values('Profit Margin (%)'),
+                x='Profit Margin (%)',
+                y='Customer Segment',
+                orientation='h',
+                color='Profit Margin (%)',
+                color_continuous_scale=[
+                    '#FF4FA3', '#A56BFF', '#31D7FF', '#35E0B0'
+                ],
+                text='Profit Margin (%)',
+                hover_data=['Revenue', 'Profit', 'Records'],
+                title='Segment Profit Margin Comparison'
+            )
+            fig.update_traces(
+                texttemplate='%{x:.2f}%',
+                textposition='outside',
+                cliponaxis=False
+            )
+            fig.update_layout(
+                height=440,
+                margin=dict(l=15, r=45, t=65, b=15)
+            )
+            st.plotly_chart(
+                fig, use_container_width=True, key='exec_segment_margin'
+            )
+    else:
+        st.info("No segment data available for the current filters.")    # 03 — Profit Health
     st.markdown("### 03. Profitability Health")
     profit_status = pd.DataFrame({
         'Profit Status': ['Positive Profit', 'Negative Profit', 'Zero Profit'],
@@ -263,14 +362,21 @@ with tabs[0]:
 
     st.divider()
 
-    # 04 — Market and Region Treemap
-    st.markdown("### 04. Global Market & Region Treemap")
+    # 04 — Premium Global World Treemap
+    st.markdown("### 04. Global Market & World Treemap")
+    st.caption(
+        "Global revenue hierarchy: World → Market → Region → Country. "
+        "Tile size represents revenue; colour represents profit margin."
+    )
 
     geo_tree = filtered.groupby(
-        ['Market', 'Order Region'], as_index=False
+        ['Market', 'Order Region', 'Order Country'],
+        as_index=False
     ).agg(
         Revenue=('Sales', 'sum'),
-        Profit=('Order Profit Per Order', 'sum')
+        Profit=('Order Profit Per Order', 'sum'),
+        Records=('Sales', 'size'),
+        Quantity=('Order Item Quantity', 'sum')
     )
 
     geo_tree['Profit Margin (%)'] = (
@@ -279,22 +385,102 @@ with tabs[0]:
     ).fillna(0)
 
     if not geo_tree.empty:
+        market_summary = grouped_metrics(filtered, 'Market')
+        region_summary = grouped_metrics(filtered, 'Order Region')
+        country_summary = grouped_metrics(filtered, 'Order Country')
+
+        top_market = (
+            market_summary.loc[market_summary['Revenue'].idxmax(), 'Market']
+            if not market_summary.empty else 'N/A'
+        )
+
+        g1, g2, g3, g4 = st.columns(4)
+
+        g1.metric("Global Revenue", f"{geo_tree['Revenue'].sum():,.0f}")
+        g2.metric("Markets", f"{geo_tree['Market'].nunique():,}")
+        g3.metric("Regions", f"{geo_tree['Order Region'].nunique():,}")
+        g4.metric("Countries", f"{geo_tree['Order Country'].nunique():,}")
+
+        st.markdown(f"""
+        <div style="
+            padding:13px 17px;
+            border-radius:12px;
+            margin:10px 0 15px;
+            background:linear-gradient(100deg,rgba(20,105,190,.25),rgba(130,65,210,.24));
+            border:1px solid rgba(91,170,255,.35);
+            border-left:4px solid #31D7FF;
+            color:#EAF3FF;font-size:13px;font-weight:750;">
+            GLOBAL REVENUE LEADER &nbsp;·&nbsp; {top_market}
+        </div>
+        """, unsafe_allow_html=True)
+
         fig = px.treemap(
             geo_tree,
-            path=['Market', 'Order Region'],
+            path=[
+                px.Constant("WORLD"),
+                'Market',
+                'Order Region',
+                'Order Country'
+            ],
             values='Revenue',
             color='Profit Margin (%)',
-            color_continuous_scale='Tealgrn',
-            hover_data=['Profit', 'Profit Margin (%)'],
-            title='Revenue Contribution by Market and Region'
+            color_continuous_scale=[
+                [0.00, '#FF4F78'],
+                [0.25, '#FFB84D'],
+                [0.50, '#536DFF'],
+                [0.75, '#31D7FF'],
+                [1.00, '#35E0B0']
+            ],
+            color_continuous_midpoint=0,
+            hover_data={
+                'Revenue': ':,.0f',
+                'Profit': ':,.0f',
+                'Profit Margin (%)': ':.2f',
+                'Records': ':,',
+                'Quantity': ':,'
+            },
+            title='WORLDWIDE REVENUE MAP — MARKET / REGION / COUNTRY'
         )
-        fig.update_layout(height=520)
-        st.plotly_chart(fig, use_container_width=True, key='exec_geo_treemap')
+
+        fig.update_traces(
+            root_color='#101A36',
+            marker=dict(
+                line=dict(color='#101A36', width=2)
+            ),
+            textfont=dict(size=13, color='white'),
+            tiling=dict(packing='squarify', pad=3),
+            hovertemplate=(
+                '<b>%{label}</b><br>'
+                'Revenue: %{value:,.0f}<br>'
+                'Profit: %{customdata[1]:,.0f}<br>'
+                'Profit Margin: %{customdata[2]:.2f}%'
+                '<extra></extra>'
+            )
+        )
+
+        fig.update_layout(
+            height=680,
+            margin=dict(t=65, l=8, r=8, b=8),
+            paper_bgcolor='rgba(0,0,0,0)',
+            font=dict(color='#F4F7FF', family='Inter'),
+            coloraxis_colorbar=dict(
+                title='Profit Margin',
+                ticksuffix='%'
+            )
+        )
+
+        st.plotly_chart(
+            fig,
+            use_container_width=True,
+            key='exec_global_world_treemap'
+        )
+
+        st.caption(
+            "Treemap is a hierarchical business view, not a geographic world map. "
+            "Filtered records determine which markets, regions and countries appear."
+        )
     else:
-        st.info("No geographic records available for this selection.")
-
-    st.divider()
-
+        st.info("No geographic data available for the current filters.")
     # 05 — Regional Revenue Ranking
     st.markdown("### 05. Regional Revenue Performance")
     region_data = grouped_metrics(filtered, 'Order Region')
@@ -405,8 +591,10 @@ with tabs[0]:
 
     st.divider()
 
-    # 09 — Product and Category Treemap
-    st.markdown("### 09. Product & Category Contribution")
+    
+    # 09 — Premium Product & Category Intelligence
+    st.markdown("### 09. PRODUCT PORTFOLIO & CATEGORY INTELLIGENCE")
+    st.caption("Global product contribution | Revenue concentration | Profitability analysis")
 
     product_tree = filtered.groupby(
         ['Category Name', 'Product Name'], as_index=False
@@ -417,70 +605,371 @@ with tabs[0]:
     )
 
     if not product_tree.empty:
-        fig = px.treemap(
-            product_tree,
-            path=['Category Name', 'Product Name'],
-            values='Revenue',
-            color='Profit',
-            color_continuous_scale='RdYlGn',
-            hover_data=['Quantity'],
-            title='Product Revenue and Profit Contribution'
+        product_tree['Margin'] = (
+            product_tree['Profit'] /
+            product_tree['Revenue'].replace(0, float('nan'))
+        ) * 100
+
+        # Portfolio KPIs
+        total_product_revenue = product_tree['Revenue'].sum()
+        total_product_profit = product_tree['Profit'].sum()
+        total_products = product_tree['Product Name'].nunique()
+        total_categories = product_tree['Category Name'].nunique()
+        loss_products = product_tree.loc[
+            product_tree['Profit'] < 0, 'Product Name'
+        ].nunique()
+
+        avg_product_margin = (
+            total_product_profit / total_product_revenue * 100
+            if total_product_revenue else 0
         )
-        fig.update_layout(height=550)
-        st.plotly_chart(fig, use_container_width=True, key='exec_product_treemap')
+
+        st.markdown("""
+        <div style="font-size:12px;color:#8FA8C8;letter-spacing:2px;
+        margin:12px 0 8px 0;">PRODUCT PORTFOLIO SCORECARD</div>
+        """, unsafe_allow_html=True)
+
+        k1, k2, k3, k4, k5 = st.columns(5)
+
+        portfolio_cards = [
+            ("PORTFOLIO REVENUE", f"${total_product_revenue:,.0f}", "#36C5F0"),
+            ("TOTAL PROFIT", f"${total_product_profit:,.0f}", "#22D3A6"),
+            ("PRODUCTS", f"{total_products:,}", "#A78BFA"),
+            ("CATEGORIES", f"{total_categories:,}", "#F5B942"),
+            ("LOSS PRODUCTS", f"{loss_products:,}", "#FB7185"),
+        ]
+
+        for col, (label, value, color) in zip(
+            [k1, k2, k3, k4, k5], portfolio_cards
+        ):
+            with col:
+                st.markdown(f"""
+                <div style="background:linear-gradient(135deg,#111E35,#172B49);
+                border:1px solid {color}55;border-radius:14px;
+                padding:17px 13px;min-height:105px;">
+                    <div style="font-size:10px;color:#A8B8D0;
+                    letter-spacing:1px;">{label}</div>
+                    <div style="font-size:23px;font-weight:800;
+                    color:{color};margin-top:12px;">{value}</div>
+                </div>
+                """, unsafe_allow_html=True)
+
+        st.markdown("")
+
+        # Category-level contribution
+        category_tree = product_tree.groupby(
+            'Category Name', as_index=False
+        ).agg(
+            Revenue=('Revenue', 'sum'),
+            Profit=('Profit', 'sum'),
+            Quantity=('Quantity', 'sum'),
+            Products=('Product Name', 'nunique')
+        )
+
+        category_tree['Margin'] = (
+            category_tree['Profit'] /
+            category_tree['Revenue'].replace(0, float('nan'))
+        ) * 100
+
+        left, right = st.columns([1.65, 1])
+
+        with left:
+            st.markdown("#### 🌐 Category → Product Revenue Treemap")
+
+            fig = px.treemap(
+                product_tree,
+                path=['Category Name', 'Product Name'],
+                values='Revenue',
+                color='Margin',
+                color_continuous_scale=[
+                    [0.0, '#EF4444'],
+                    [0.25, '#F97316'],
+                    [0.5, '#FACC15'],
+                    [0.75, '#22C55E'],
+                    [1.0, '#06B6D4']
+                ],
+                hover_data={
+                    'Revenue': ':,.2f',
+                    'Profit': ':,.2f',
+                    'Quantity': ':,.0f',
+                    'Margin': ':.2f'
+                }
+            )
+            fig.update_traces(
+                textinfo='label+percent parent',
+                marker=dict(line=dict(width=1.5, color='#17243B')),
+                tiling=dict(packing='squarify', pad=3),
+                hovertemplate=(
+                    '<b>%{label}</b><br>'
+                    'Revenue: %{value:,.2f}<br>'
+                    'Profit Margin: %{color:.2f}%<br>'
+                    '<extra></extra>'
+                )
+            )
+            fig.update_layout(
+                height=570,
+                margin=dict(t=15, l=5, r=5, b=5),
+                coloraxis_colorbar=dict(title='Margin %'),
+                paper_bgcolor='rgba(0,0,0,0)',
+                plot_bgcolor='rgba(0,0,0,0)'
+            )
+            st.plotly_chart(
+                fig, use_container_width=True,
+                key='exec_product_treemap'
+            )
+
+        with right:
+            st.markdown("#### 📊 Category Profitability")
+
+            category_chart = category_tree.sort_values(
+                'Profit', ascending=True
+            )
+
+            fig = px.bar(
+                category_chart,
+                x='Profit',
+                y='Category Name',
+                orientation='h',
+                color='Margin',
+                color_continuous_scale='RdYlGn',
+                hover_data=['Revenue', 'Products', 'Quantity'],
+                title='Profit by Category'
+            )
+            fig.update_layout(
+                height=570,
+                margin=dict(t=45, l=5, r=5, b=5),
+                yaxis_title='',
+                xaxis_title='Profit',
+                coloraxis_colorbar=dict(title='Margin %')
+            )
+            st.plotly_chart(
+                fig, use_container_width=True,
+                key='exec_category_profitability'
+            )
+
+        # Product leaderboard
+        st.markdown("#### 🏆 Product Performance Intelligence")
+
+        top_col, loss_col = st.columns(2)
+
+        with top_col:
+            st.markdown("**Top 10 Revenue Generating Products**")
+            top_products = product_tree.nlargest(10, 'Revenue')[
+                ['Product Name', 'Revenue', 'Profit', 'Margin']
+            ].copy()
+            top_products['Margin'] = top_products['Margin'].round(2)
+            st.dataframe(
+                top_products,
+                use_container_width=True,
+                hide_index=True,
+                height=350
+            )
+
+        with loss_col:
+            st.markdown("**10 Highest Loss-Making Products**")
+            loss_products_table = product_tree.nsmallest(10, 'Profit')[
+                ['Product Name', 'Revenue', 'Profit', 'Margin']
+            ].copy()
+            loss_products_table['Margin'] = (
+                loss_products_table['Margin'].round(2)
+            )
+            st.dataframe(
+                loss_products_table,
+                use_container_width=True,
+                hide_index=True,
+                height=350
+            )
+
+        st.caption(
+            f"Portfolio average profit margin: {avg_product_margin:.2f}% "
+            "| Treemap area represents revenue; colour represents profit margin. "
+            "Negative margins indicate loss-making products."
+        )
+
+    else:
+        st.info("No product and category data available for the selected filters.")
 
     st.divider()
 
+
     # 10 — Executive Risk and Intelligence
+        # 10 — Premium Executive Risk Intelligence
     st.markdown("### 10. Executive Risk & Intelligence")
+    st.caption(
+        "Loss exposure, customer risk, product risk and market-level profit distribution."
+    )
+
+    profit_col = 'Order Profit Per Order'
+
+    loss_records = int((filtered[profit_col] < 0).sum())
+
+    customer_profit = filtered.groupby('Customer_Key')[profit_col].sum()
+    product_profit = filtered.groupby('Product Name')[profit_col].sum()
+
+    loss_customers = int((customer_profit < 0).sum())
+    loss_products = int((product_profit < 0).sum())
+
+    loss_exposure = abs(
+        filtered.loc[filtered[profit_col] < 0, profit_col].sum()
+    )
+
+    total_records = len(filtered)
+    loss_record_rate = (
+        loss_records / total_records * 100 if total_records else 0
+    )
+
+    risk_cards = [
+        (
+            "LOSS-MAKING RECORDS",
+            f"{loss_records:,}",
+            f"{loss_record_rate:.1f}% of filtered records",
+            "#FF4F78",
+            "linear-gradient(130deg,#8F234F,#E04478)"
+        ),
+        (
+            "LOSS-MAKING CUSTOMERS",
+            f"{loss_customers:,}",
+            "Negative aggregate customer profit",
+            "#FFB84D",
+            "linear-gradient(130deg,#98551C,#E9A23B)"
+        ),
+        (
+            "LOSS-MAKING PRODUCTS",
+            f"{loss_products:,}",
+            "Negative aggregate product profit",
+            "#A56BFF",
+            "linear-gradient(130deg,#512A9C,#995CF0)"
+        ),
+        (
+            "LOSS EXPOSURE",
+            f"{loss_exposure:,.0f}",
+            "Sum of negative-profit records",
+            "#31D7FF",
+            "linear-gradient(130deg,#0757A8,#168DD8)"
+        )
+    ]
+
+    risk_cols = st.columns(4, gap="medium")
+
+    for col, (label, value, note, color, gradient) in zip(
+        risk_cols, risk_cards
+    ):
+        with col:
+            st.markdown(f"""
+            <div style="
+                min-height:145px;
+                padding:18px;
+                border-radius:17px;
+                background:{gradient};
+                border:1px solid rgba(255,255,255,.28);
+                box-shadow:0 10px 28px rgba(0,0,0,.27);
+                position:relative;
+                overflow:hidden;">
+                <div style="font-size:10px;font-weight:900;
+                            letter-spacing:1px;color:#FFFFFFDD;">
+                    {label}
+                </div>
+                <div style="font-size:27px;font-weight:900;
+                            color:white;margin-top:13px;">
+                    {value}
+                </div>
+                <div style="font-size:10px;color:#FFFFFFD9;margin-top:8px;">
+                    {note}
+                </div>
+            </div>
+            """, unsafe_allow_html=True)
+
+    st.markdown("#### Market Risk & Profit Distribution")
 
     box_data = filtered[
-        ['Market', 'Order Profit Per Order']
-    ].dropna()
+        ['Market', profit_col]
+    ].dropna().copy()
 
     if len(box_data) > 5000:
         box_data = box_data.sample(5000, random_state=42)
 
-    r1, r2 = st.columns([1.5, 1])
+    market_risk = filtered.groupby('Market', as_index=False).agg(
+        Loss_Records=(
+            profit_col,
+            lambda x: int((x < 0).sum())
+        ),
+        Loss_Exposure=(
+            profit_col,
+            lambda x: abs(x[x < 0].sum())
+        ),
+        Total_Profit=(profit_col, 'sum')
+    )
+
+    r1, r2 = st.columns([1.35, 1], gap="large")
 
     with r1:
         if not box_data.empty:
             fig = px.box(
                 box_data,
                 x='Market',
-                y='Order Profit Per Order',
+                y=profit_col,
                 color='Market',
                 points=False,
-                title='Profit Distribution by Market'
+                color_discrete_sequence=[
+                    '#31D7FF', '#A56BFF', '#35E0B0',
+                    '#FFB84D', '#FF4FA3'
+                ],
+                title='Profit Distribution Across Global Markets'
             )
-            fig.update_layout(height=430)
-            st.plotly_chart(fig, use_container_width=True, key='exec_profit_box')
+            fig.add_hline(
+                y=0,
+                line_dash='dash',
+                line_color='#FF4FA3',
+                annotation_text='Zero Profit'
+            )
+            fig.update_layout(
+                height=470,
+                margin=dict(l=15, r=15, t=65, b=15)
+            )
+            st.plotly_chart(
+                fig,
+                use_container_width=True,
+                key='exec_risk_market_box'
+            )
 
     with r2:
-        loss_records = int(
-            (filtered['Order Profit Per Order'] < 0).sum()
-        )
+        if not market_risk.empty:
+            fig = px.bar(
+                market_risk.sort_values('Loss_Exposure'),
+                x='Loss_Exposure',
+                y='Market',
+                orientation='h',
+                color='Loss_Exposure',
+                color_continuous_scale=['#FFB84D', '#FF4F78'],
+                text='Loss_Exposure',
+                hover_data=['Loss_Records', 'Total_Profit'],
+                title='Market-wise Loss Exposure'
+            )
+            fig.update_traces(
+                texttemplate='%{x:,.3s}',
+                textposition='outside',
+                cliponaxis=False
+            )
+            fig.update_layout(
+                height=470,
+                margin=dict(l=15, r=45, t=65, b=15)
+            )
+            st.plotly_chart(
+                fig,
+                use_container_width=True,
+                key='exec_risk_market_exposure'
+            )
 
-        loss_customers = int(
-            (
-                filtered.groupby('Customer_Key')['Order Profit Per Order'].sum() < 0
-            ).sum()
-        )
+    st.markdown("#### Executive Risk Alerts")
 
-        loss_products = int(
-            (
-                filtered.groupby('Product Name')['Order Profit Per Order'].sum() < 0
-            ).sum()
-        )
+    alert1, alert2 = st.columns(2)
 
-        st.metric("Loss-making Records", f"{loss_records:,}")
-        st.metric("Loss-making Customers", f"{loss_customers:,}")
-        st.metric("Loss-making Products", f"{loss_products:,}")
-
-        st.markdown("**Executive Alerts**")
-
+    with alert1:
         if loss_records > 0:
-            st.warning(f"{loss_records:,} records show negative profit.")
+            st.warning(
+                f"{loss_records:,} records show negative profit "
+                f"({loss_record_rate:.2f}% of filtered records)."
+            )
         else:
             st.success("No negative-profit records in this selection.")
 
@@ -488,18 +977,26 @@ with tabs[0]:
             st.warning(
                 f"{loss_customers:,} customers have negative aggregate profit."
             )
+        else:
+            st.success("No loss-making customers in this selection.")
 
+    with alert2:
         if loss_products > 0:
             st.warning(
                 f"{loss_products:,} products have negative aggregate profit."
             )
+        else:
+            st.success("No loss-making products in this selection.")
+
+        st.info(
+            f"Total negative-record loss exposure: {loss_exposure:,.2f}"
+        )
 
     st.caption(
-        "All charts respond to the sidebar filters. "
-        "Box plot shows record-level profit distribution; it is not a candlestick chart. "
-        "No date-based trend or OHLC values are available in the supplied dataset."
-    )
-with tabs[1]:
+        "Loss exposure is the absolute sum of negative-profit records. "
+        "Customer and product risk counts use aggregate profit. "
+        "Box plot shows record-level distribution; it is not a candlestick chart."
+    )with tabs[1]:
     st.subheader('Customer Profitability Intelligence')
     st.markdown('<div class="apl-section-banner">02 · CUSTOMER VALUE, PROFITABILITY &amp; ACCOUNT RISK</div>', unsafe_allow_html=True)
     customer = filtered.groupby('Customer_Key', as_index=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
