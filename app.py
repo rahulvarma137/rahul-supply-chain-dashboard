@@ -362,106 +362,150 @@ with tabs[0]:
 
     st.divider()
 
-    # 04 — 
-    # PREMIUM 3D WORLD GLOBE — COUNTRY WISE
-    st.markdown("#### 🌍 3D GLOBAL COUNTRY PERFORMANCE")
+    # 
+# 04 — Market Share by Region | World Map
 
-    country_map = filtered.groupby(
-        'Order Country', as_index=False
-    ).agg(
-        Revenue=('Sales', 'sum'),
-        Profit=('Order Profit Per Order', 'sum'),
-        Quantity=('Order Item Quantity', 'sum')
+st.markdown("### 04. Market Share by Region")
+st.caption("World Map | Regional Sales Distribution Across Countries")
+
+# Required columns validation
+required_cols = ["Sales", "Order Country", "Order Region"]
+missing_cols = [col for col in required_cols if col not in filtered.columns]
+
+if missing_cols:
+    st.warning(f"Required columns missing: {', '.join(missing_cols)}")
+
+else:
+    # Clean data
+    map_data = filtered[
+        ["Sales", "Order Country", "Order Region"]
+    ].copy()
+
+    map_data["Sales"] = pd.to_numeric(
+        map_data["Sales"], errors="coerce"
     )
 
-    country_map['Margin'] = (
-        country_map['Profit'] /
-        country_map['Revenue'].replace(0, float('nan'))
-    ) * 100
-
-    country_map = country_map.dropna(
-        subset=['Order Country']
+    map_data = map_data.dropna(
+        subset=["Sales", "Order Country", "Order Region"]
     )
 
-    if not country_map.empty:
+    # Region-wise market share
+    region_sales = (
+        map_data.groupby("Order Region")["Sales"]
+        .sum()
+        .reset_index(name="Region Revenue")
+    )
 
-        # Unique colour for each country
-        countries = country_map['Order Country'].astype(str).tolist()
-        palette = px.colors.sample_colorscale(
-            'Turbo',
-            [i / max(len(countries) - 1, 1)
-             for i in range(len(countries))]
+    total_revenue = region_sales["Region Revenue"].sum()
+
+    region_sales["Market Share (%)"] = (
+        region_sales["Region Revenue"] / total_revenue * 100
+        if total_revenue != 0 else 0
+    )
+
+    # Country-wise sales
+    country_sales = (
+        map_data.groupby(
+            ["Order Country", "Order Region"]
+        )["Sales"]
+        .sum()
+        .reset_index(name="Country Revenue")
+    )
+
+    # Country contribution to total revenue
+    country_sales["Country Share (%)"] = (
+        country_sales["Country Revenue"] / total_revenue * 100
+        if total_revenue != 0 else 0
+    )
+
+    # Add regional market share to each country
+    country_sales = country_sales.merge(
+        region_sales[
+            ["Order Region", "Region Revenue", "Market Share (%)"]
+        ],
+        on="Order Region",
+        how="left"
+    )
+
+    # World Map
+    fig_region_map = px.choropleth(
+        country_sales,
+        locations="Order Country",
+        locationmode="country names",
+        color="Country Share (%)",
+        hover_name="Order Country",
+        hover_data={
+            "Order Region": True,
+            "Country Revenue": ":,.2f",
+            "Country Share (%)": ":.2f",
+            "Region Revenue": ":,.2f",
+            "Market Share (%)": ":.2f"
+        },
+        color_continuous_scale=[
+            "#142B53",
+            "#087EAB",
+            "#00B8D9",
+            "#35E0B0",
+            "#B5FF6D"
+        ],
+        title="Global Sales Distribution & Regional Market Share",
+        labels={
+            "Country Share (%)": "Country Share (%)",
+            "Order Region": "Region"
+        }
+    )
+
+    fig_region_map.update_geos(
+        showcoastlines=True,
+        coastlinecolor="#526477",
+        showland=True,
+        landcolor="#182638",
+        showocean=True,
+        oceancolor="#091522",
+        showcountries=True,
+        countrycolor="#526477",
+        projection_type="natural earth"
+    )
+
+    fig_region_map.update_layout(
+        template="plotly_dark",
+        height=580,
+        margin=dict(l=0, r=0, t=65, b=0),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        title_font=dict(size=20),
+        coloraxis_colorbar=dict(
+            title="Country Share (%)"
         )
-        country_colors = dict(zip(countries, palette))
+    )
 
-        fig = px.choropleth(
-            country_map,
-            locations='Order Country',
-            locationmode='country names',
-            color='Order Country',
-            color_discrete_map=country_colors,
-            hover_name='Order Country',
-            hover_data={
-                'Revenue': ':,.2f',
-                'Profit': ':,.2f',
-                'Quantity': ':,.0f',
-                'Margin': ':.2f',
-                'Order Country': False
-            },
-            projection='orthographic',
-            title='WORLDWIDE COUNTRY PERFORMANCE'
-        )
+    st.plotly_chart(
+        fig_region_map,
+        use_container_width=True,
+        key="exec_market_share_world_map"
+    )
 
-        fig.update_geos(
-            projection_type='orthographic',
-            showocean=True,
-            oceancolor='#071629',
-            showland=True,
-            landcolor='#17243B',
-            showcountries=True,
-            countrycolor='#8CA6C8',
-            showcoastlines=True,
-            coastlinecolor='#A8C7E8',
-            showframe=False,
-            bgcolor='rgba(0,0,0,0)'
-        )
+    # Regional Market Share Table
+    st.markdown("#### Regional Market Share Breakdown")
 
-        fig.update_traces(
-            marker_line_color='#D5E7FF',
-            marker_line_width=0.45,
-            hovertemplate=(
-                '<b>%{hovertext}</b><br>'
-                'Revenue: %{customdata[0]:,.2f}<br>'
-                'Profit: %{customdata[1]:,.2f}<br>'
-                'Quantity: %{customdata[2]:,.0f}<br>'
-                'Margin: %{customdata[3]:.2f}%'
-                '<extra></extra>'
-            )
-        )
+    region_display = region_sales.sort_values(
+        "Market Share (%)", ascending=False
+    ).copy()
 
-        fig.update_layout(
-            height=680,
-            paper_bgcolor='rgba(0,0,0,0)',
-            plot_bgcolor='rgba(0,0,0,0)',
-            margin=dict(l=0, r=0, t=55, b=0),
-            title_font=dict(size=19, color='#E5F3FF'),
-            legend_title_text='Countries',
-            geo=dict(
-                bgcolor='rgba(0,0,0,0)',
-                projection_rotation=dict(
-                    lon=10, lat=15, roll=0
-                )
-            )
-        )
+    region_display["Region Revenue"] = region_display[
+        "Region Revenue"
+    ].map(lambda x: f"${x:,.2f}")
 
-        st.plotly_chart(
-            fig,
-            use_container_width=True,
-            key='exec_global_3d_country_globe'
-        )
+    region_display["Market Share (%)"] = region_display[
+        "Market Share (%)"
+    ].map(lambda x: f"{x:.2f}%")
 
-    else:
-        st.info("No country data available for the selected filters.")
+    st.dataframe(
+        region_display,
+        use_container_width=True,
+        hide_index=True
+    )
+
     # 05 — Regional Revenue Ranking
     st.markdown("### 05. Regional Revenue Performance")
     region_data = grouped_metrics(filtered, 'Order Region')
