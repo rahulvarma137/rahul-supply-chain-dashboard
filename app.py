@@ -13,39 +13,39 @@ from dashboard_checks import (
     safe_margin,
 )
 
-# Consistent colour system across all dashboard sections
-px.defaults.color_discrete_sequence = ['#31D7FF', '#35E0B0', '#A56BFF', '#FFB84D', '#FF4FA3', '#4D8DFF', '#F16B73', '#22C5C9']
+# Premium emerald, champagne and sea-glass palette across dashboard charts.
+px.defaults.color_discrete_sequence = ['#58E0BB', '#E9C681', '#72B7FF', '#FF8A78', '#B5A0FF', '#8ED9E5', '#F1A7C5', '#B8D38B']
 px.defaults.labels = {}
 px.defaults.template = go.layout.Template(
     layout=go.Layout(
         paper_bgcolor='rgba(0,0,0,0)',
         plot_bgcolor='rgba(0,0,0,0)',
-        font=dict(family='Inter, sans-serif', color='#DCE6FA', size=12),
+        font=dict(family='Inter, sans-serif', color='#DDEBE6', size=12),
         title=dict(
             x=0.02,
             xanchor='left',
-            font=dict(color='#F7F9FF', size=17),
+            font=dict(color='#F5F5E9', size=17),
         ),
         margin=dict(l=22, r=22, t=62, b=24),
         colorway=px.defaults.color_discrete_sequence,
         xaxis=dict(
             showgrid=True,
-            gridcolor='rgba(146,170,215,.12)',
-            zerolinecolor='rgba(146,170,215,.2)',
+            gridcolor='rgba(143,190,173,.12)',
+            zerolinecolor='rgba(143,190,173,.22)',
             automargin=True,
             title_standoff=10,
         ),
         yaxis=dict(
             showgrid=False,
-            zerolinecolor='rgba(146,170,215,.2)',
+            zerolinecolor='rgba(143,190,173,.22)',
             automargin=True,
             title_standoff=10,
         ),
         legend=dict(bgcolor='rgba(0,0,0,0)', borderwidth=0),
         hoverlabel=dict(
-            bgcolor='#101B34',
-            font=dict(family='Inter, sans-serif', color='#F4F7FF'),
-            bordercolor='rgba(104,164,255,.35)',
+            bgcolor='#10231E',
+            font=dict(family='Inter, sans-serif', color='#F5F5E9'),
+            bordercolor='rgba(91,204,165,.45)',
         ),
         transition=dict(duration=420, easing='cubic-in-out'),
     )
@@ -55,56 +55,57 @@ st.set_page_config(page_title='APL Logistics | Supply Chain Intelligence', page_
 st.markdown("""
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
-:root{--bg:#070B18;--panel:rgba(18,27,54,.78);--panel2:rgba(22,34,67,.88);--line:rgba(111,153,255,.27);--text:#F4F7FF;--muted:#A7B5D4;--cyan:#31D7FF;--blue:#367CFF;--violet:#A56BFF;--pink:#FF4FA3;--green:#35E0B0;--amber:#FFB84D}
+:root{--bg:#07130F;--panel:rgba(14,32,26,.88);--panel2:rgba(19,43,35,.94);--line:rgba(108,170,143,.25);--text:#F5F5E9;--muted:#A8BCB1;--cyan:#69DDBA;--blue:#72B7FF;--violet:#B5A0FF;--pink:#FF8A78;--green:#58E0BB;--amber:#E9C681}
 html,body,[class*="css"]{font-family:'Inter',sans-serif}
-.stApp{background:radial-gradient(ellipse at 12% 0%,rgba(29,91,210,.24),transparent 34%),radial-gradient(ellipse at 90% 12%,rgba(132,53,222,.20),transparent 30%),linear-gradient(135deg,#070B18 0%,#0B1228 48%,#080D1D 100%);color:var(--text)}
-[data-testid="stHeader"]{background:rgba(7,11,24,.72)}
-.block-container{max-width:1800px;padding-top:1.1rem;padding-bottom:2.2rem}
-[data-testid="stSidebar"]{background:linear-gradient(180deg,#080F27 0%,#111B3C 55%,#090F24 100%);border-right:1px solid rgba(83,143,255,.28)}
+[data-testid="stAppViewContainer"]{background:radial-gradient(ellipse at 8% 0%,rgba(27,128,91,.2),transparent 34%),radial-gradient(ellipse at 92% 10%,rgba(195,153,78,.12),transparent 27%),linear-gradient(135deg,#07130F 0%,#0B1C16 50%,#08130F 100%);color:var(--text)}
+[data-testid="stHeader"]{background:rgba(7,19,15,.88)}
+.block-container{max-width:1680px;padding-top:1.65rem;padding-bottom:2.8rem}
+[data-testid="stSidebar"]{background:linear-gradient(180deg,#0A1B15 0%,#10271F 55%,#091710 100%);border-right:1px solid rgba(108,170,143,.24);box-shadow:8px 0 34px rgba(0,0,0,.16)}
 [data-testid="stSidebar"] *{color:#EAF1FF!important}
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{color:#AFC1E4!important}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p{color:#A8BCB1!important}
 [data-testid="stSidebar"] label{font-weight:650!important}
-[data-testid="stSidebar"] [data-baseweb="select"]>div,[data-testid="stSidebar"] [data-testid="stMultiSelect"]>div{background:#111D3B;border:1px solid #334A7C;border-radius:11px}
-[data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li{color:#DCE6FA}
-h1,h2,h3,h4{color:#F7F9FF!important;font-weight:800!important;letter-spacing:-.035em}
-[data-testid="stCaptionContainer"],.apl-section-note{color:#9EAFD0!important}
-[data-testid="stMetric"]{background:linear-gradient(145deg,rgba(26,42,82,.88),rgba(13,22,47,.92));border:1px solid rgba(103,151,255,.32);border-radius:17px;padding:16px 18px;box-shadow:0 8px 26px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.06);}
-[data-testid="stMetricLabel"]{color:#AFC2E8!important;font-weight:700!important}
+[data-testid="stSidebar"] [data-baseweb="select"]>div,[data-testid="stSidebar"] [data-testid="stMultiSelect"]>div{background:rgba(8,24,18,.88);border:1px solid rgba(108,170,143,.3);border-radius:12px}
+[data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li{color:#DDEBE6}
+h1,h2,h3,h4{color:#F5F5E9!important;font-weight:800!important;letter-spacing:-.035em}
+[data-testid="stCaptionContainer"],.apl-section-note{color:#A8BCB1!important}
+[data-testid="stMetric"]{background:linear-gradient(145deg,rgba(25,55,43,.96),rgba(12,31,24,.98));border:1px solid rgba(108,170,143,.3);border-radius:20px;padding:18px 20px;box-shadow:0 12px 30px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.055);}
+[data-testid="stMetricLabel"]{color:#B8CEC1!important;font-weight:700!important}
 [data-testid="stMetricValue"]{color:#FFFFFF!important;font-weight:850!important}
 [data-testid="stMetricDelta"]{font-weight:700!important}
-.stTabs [data-baseweb="tab-list"]{gap:7px;background:rgba(16,27,57,.88);padding:8px;border-radius:15px;border:1px solid rgba(104,148,255,.25);flex-wrap:wrap}
-.stTabs [data-baseweb="tab"]{height:42px;border-radius:10px;padding:0 13px;color:#AFC1E4;font-weight:700;background:transparent}
-.stTabs [aria-selected="true"]{background:linear-gradient(110deg,#176BDE,#713DE0)!important;color:#FFFFFF!important;box-shadow:0 0 18px rgba(65,112,255,.32)}
-[data-testid="stPlotlyChart"],[data-testid="stDataFrame"],[data-testid="stTable"]{background:linear-gradient(145deg,rgba(20,31,64,.84),rgba(10,18,41,.92));border:1px solid rgba(93,143,255,.25);border-radius:16px;padding:8px;box-shadow:0 8px 26px rgba(0,0,0,.20)}
+.stTabs [data-baseweb="tab-list"]{gap:8px;background:rgba(10,27,20,.94);padding:9px;border-radius:17px;border:1px solid rgba(108,170,143,.23);flex-wrap:wrap;box-shadow:0 8px 25px rgba(0,0,0,.18)}
+.stTabs [data-baseweb="tab"]{height:44px;border-radius:11px;padding:0 15px;color:#A8BCB1;font-weight:700;background:transparent}
+.stTabs [aria-selected="true"]{background:linear-gradient(115deg,#236D55,#B58C48)!important;color:#FFFDF5!important;box-shadow:0 5px 18px rgba(70,154,112,.24)}
+[data-testid="stPlotlyChart"],[data-testid="stDataFrame"],[data-testid="stTable"]{background:linear-gradient(145deg,rgba(17,39,30,.94),rgba(9,25,18,.97));border:1px solid rgba(108,170,143,.22);border-radius:19px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,.22)}
 [data-testid="stDataFrame"]{overflow:hidden}
-[data-testid="stDataFrame"] [role="columnheader"]{background:#172A52!important;color:#EAF2FF!important;font-weight:800!important}
-[data-testid="stDataFrame"] [role="gridcell"]{background:#0E1935!important;color:#DCE7FF!important}
-[data-testid="stExpander"]{border:1px solid rgba(105,151,255,.28);border-radius:13px;background:rgba(17,28,58,.72)}
-[data-testid="stExpander"] summary{font-weight:750;color:#EAF2FF}
-[data-testid="stAlert"]{border-radius:13px;background:rgba(22,39,78,.8);border:1px solid rgba(100,150,255,.25)}
-.stButton>button,.stDownloadButton>button{border-radius:11px;font-weight:800;border:1px solid #398AFF;background:linear-gradient(105deg,#176BDE,#783FE0);color:white;min-height:42px;box-shadow:0 0 16px rgba(54,124,255,.20)}
-.stButton>button:hover,.stDownloadButton>button:hover{border-color:#42D9FF;background:linear-gradient(105deg,#2387F5,#9557F5);color:#fff;box-shadow:0 0 22px rgba(67,155,255,.38)}
-hr{border-color:rgba(111,153,255,.22)}
-.apl-hero{background:radial-gradient(circle at 85% 20%,rgba(150,76,255,.42),transparent 28%),linear-gradient(112deg,#081A43 0%,#123D83 48%,#351B70 100%);border:1px solid rgba(99,171,255,.42);border-radius:22px;padding:25px 29px;color:white;margin:0 0 18px;box-shadow:0 12px 38px rgba(15,75,190,.25),inset 0 1px 0 rgba(255,255,255,.12);position:relative;overflow:hidden}
-.apl-hero:after{content:"";position:absolute;width:300px;height:300px;right:-75px;top:-160px;border:1px solid rgba(255,255,255,.25);border-radius:50%;box-shadow:0 0 0 28px rgba(255,255,255,.045),0 0 0 62px rgba(255,255,255,.035),0 0 55px rgba(65,177,255,.25)}
-.apl-hero .eyebrow{font-size:11px;font-weight:900;letter-spacing:.18em;color:#73E8FF;text-transform:uppercase}
+[data-testid="stDataFrame"] [role="columnheader"]{background:#18392D!important;color:#F5F5E9!important;font-weight:800!important}
+[data-testid="stDataFrame"] [role="gridcell"]{background:#0E231A!important;color:#DDEBE6!important}
+[data-testid="stExpander"]{border:1px solid rgba(108,170,143,.25);border-radius:15px;background:rgba(14,32,25,.78)}
+[data-testid="stExpander"] summary{font-weight:750;color:#F5F5E9}
+[data-testid="stAlert"]{border-radius:15px;background:rgba(18,44,33,.88);border:1px solid rgba(108,170,143,.24)}
+.stButton>button,.stDownloadButton>button{border-radius:12px;font-weight:800;border:1px solid #5BBF98;background:linear-gradient(110deg,#236D55,#8B713D);color:#FFFDF5;min-height:44px;box-shadow:0 6px 18px rgba(35,109,85,.2)}
+.stButton>button:hover,.stDownloadButton>button:hover{border-color:#E9C681;background:linear-gradient(110deg,#2B8667,#B58C48);color:#fff;box-shadow:0 8px 24px rgba(91,191,152,.26)}
+hr{border-color:rgba(108,170,143,.2)}
+.apl-hero{background:radial-gradient(circle at 85% 18%,rgba(233,198,129,.2),transparent 28%),linear-gradient(112deg,#10291F 0%,#1D5945 54%,#163B30 100%);border:1px solid rgba(184,210,157,.32);border-radius:25px;padding:32px 36px;color:white;margin:0 0 22px;box-shadow:0 18px 48px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.12);position:relative;overflow:hidden}
+.apl-hero:after{content:"";position:absolute;width:320px;height:320px;right:-72px;top:-176px;border:1px solid rgba(233,198,129,.45);border-radius:50%;box-shadow:0 0 0 30px rgba(233,198,129,.07),0 0 0 68px rgba(233,198,129,.045),0 0 65px rgba(88,224,187,.2)}
+.apl-hero .eyebrow{font-size:11px;font-weight:900;letter-spacing:.2em;color:#E9C681;text-transform:uppercase}
 .apl-hero .headline{font-size:30px;line-height:1.2;font-weight:900;margin:5px 0 6px;color:#fff}
-.apl-hero .subline{font-size:13px;color:#D9E7FF}
-.apl-section-banner{padding:13px 17px;margin:5px 0 16px;border-radius:13px;background:linear-gradient(100deg,rgba(22,94,194,.28),rgba(111,55,190,.25),rgba(12,157,167,.18));border:1px solid rgba(104,164,255,.34);border-left:4px solid #36D7FF;color:#EAF3FF;font-size:13px;font-weight:850;letter-spacing:.045em;box-shadow:0 5px 20px rgba(0,0,0,.13)}
-.geo-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 16px;margin:8px 0 14px;border-radius:12px;background:linear-gradient(100deg,rgba(32,102,190,.22),rgba(121,64,197,.18));border:1px solid var(--line);border-left:4px solid var(--cyan);color:#F2F7FF;font-weight:850;letter-spacing:.045em;font-size:13px}
-.geo-heading small{color:#AFC2E8;font-size:11px;font-weight:650}
+.apl-hero .subline{font-size:13px;color:#DDEBE6}
+.apl-section-banner{padding:15px 19px;margin:7px 0 18px;border-radius:14px;background:linear-gradient(105deg,rgba(35,109,85,.3),rgba(181,140,72,.17),rgba(41,125,98,.18));border:1px solid rgba(108,170,143,.27);border-left:4px solid #E9C681;color:#F5F5E9;font-size:13px;font-weight:850;letter-spacing:.055em;box-shadow:0 7px 22px rgba(0,0,0,.16)}
+.geo-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 17px;margin:9px 0 15px;border-radius:13px;background:linear-gradient(100deg,rgba(35,109,85,.26),rgba(181,140,72,.13));border:1px solid var(--line);border-left:4px solid var(--amber);color:#F5F5E9;font-weight:850;letter-spacing:.05em;font-size:13px}
+.geo-heading small{color:#B8CEC1;font-size:11px;font-weight:650}
 .apl-kpi{min-height:126px;padding:19px 20px;border-radius:18px;color:#fff!important;box-shadow:0 10px 28px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.22);position:relative;overflow:hidden;border:1px solid rgba(255,255,255,.25);transition:transform .2s ease,box-shadow .2s ease}
 .apl-kpi:hover{transform:translateY(-4px);box-shadow:0 14px 34px rgba(30,100,240,.24),0 0 22px rgba(75,145,255,.18)}
 .apl-kpi:after{content:"";position:absolute;width:145px;height:145px;right:-42px;top:-68px;border:1px solid rgba(255,255,255,.28);border-radius:50%;box-shadow:0 0 0 18px rgba(255,255,255,.07),0 0 35px rgba(255,255,255,.10)}
 .apl-kpi-label{color:rgba(255,255,255,.91)!important;font-size:11px;font-weight:850;letter-spacing:.09em;text-transform:uppercase}
 .apl-kpi-value{color:#fff!important;font-size:clamp(22px,2.1vw,31px);line-height:1.25;font-weight:900;letter-spacing:-.04em;margin-top:13px;overflow-wrap:anywhere;text-shadow:0 2px 12px rgba(0,0,0,.16)}
-.apl-kpi-revenue{background:linear-gradient(125deg,#0757C9,#168DEB 58%,#21C9E8)}
-.apl-kpi-profit{background:linear-gradient(125deg,#087D67,#0DBE91 58%,#43E6B4)}
-.apl-kpi-margin{background:linear-gradient(125deg,#5725B9,#8549E8 58%,#BD68FF)}
-.apl-kpi-records{background:linear-gradient(125deg,#263C91,#4269D9 58%,#638CFF)}
-.apl-kpi-customers{background:linear-gradient(125deg,#087D9B,#10AFC4 58%,#38D7E8)}
-.apl-kpi-products{background:linear-gradient(125deg,#A83278,#E0449B 58%,#FF79B7)}
-[data-baseweb="select"]>div,[data-baseweb="input"]>div,[data-baseweb="textarea"]>div{background:#111D3B!important;border-color:#344B7C!important;color:#F3F7FF!important}
+[data-testid="stMetricDelta"]{color:#E9C681!important}
+.apl-kpi-revenue{background:linear-gradient(135deg,#175B49 0%,#238C6D 58%,#55CFA5 100%)}
+.apl-kpi-profit{background:linear-gradient(135deg,#805D2D 0%,#B58C48 58%,#E9C681 100%)}
+.apl-kpi-margin{background:linear-gradient(135deg,#345B67 0%,#397F83 58%,#61B8AE 100%)}
+.apl-kpi-records{background:linear-gradient(135deg,#294A3B 0%,#41735B 58%,#78A77E 100%)}
+.apl-kpi-customers{background:linear-gradient(135deg,#1F5E5A 0%,#268F82 58%,#62C5AD 100%)}
+.apl-kpi-products{background:linear-gradient(135deg,#70513C 0%,#A67350 58%,#D3A071 100%)}
+[data-baseweb="select"]>div,[data-baseweb="input"]>div,[data-baseweb="textarea"]>div{background:#0E231A!important;border-color:rgba(108,170,143,.3)!important;color:#F5F5E9!important}
 input,textarea{color:#F3F7FF!important}
 .apl-hero:after{animation:apl-orbit 12s ease-in-out infinite}
 .apl-kpi{animation:apl-rise .65s cubic-bezier(.2,.75,.25,1) both}
@@ -1191,20 +1192,19 @@ with tabs[4]:
     st.markdown('<div class="apl-section-banner">05 · GEOGRAPHIC REVENUE, PROFIT &amp; MARGIN</div>', unsafe_allow_html=True)
     st.caption('Explore geographic performance through revenue scale, profit contribution and weighted profitability. All figures respond to the sidebar filters.')
 
-    # Consistent visual treatment for the geographic charts.
+    # Keep geographic charts aligned with the dashboard-wide dark palette.
     def geo_chart_style(fig, height=390):
         fig.update_layout(
-            template='plotly_white',
             height=height,
             margin=dict(l=12, r=18, t=62, b=18),
             paper_bgcolor='rgba(0,0,0,0)',
             plot_bgcolor='rgba(0,0,0,0)',
-            font=dict(family='DM Sans, sans-serif', color='#20364F', size=12),
-            title=dict(x=0.02, xanchor='left', font=dict(size=16, color='#10243A')),
+            font=dict(family='Inter, sans-serif', color='#DDEBE6', size=12),
+            title=dict(x=0.02, xanchor='left', font=dict(size=16, color='#F5F5E9')),
             legend=dict(orientation='h', yanchor='bottom', y=1.02, x=1, xanchor='right'),
-            xaxis=dict(showgrid=True, gridcolor='#EAF0F6', zerolinecolor='#D8E2EC', title=None),
+            xaxis=dict(showgrid=True, gridcolor='rgba(143,190,173,.12)', zerolinecolor='rgba(143,190,173,.22)', title=None),
             yaxis=dict(showgrid=False, title=None),
-            hoverlabel=dict(bgcolor='#10243A', font=dict(color='white', family='DM Sans'))
+            hoverlabel=dict(bgcolor='#10231E', font=dict(color='#F5F5E9', family='Inter'))
         )
         return fig
 
