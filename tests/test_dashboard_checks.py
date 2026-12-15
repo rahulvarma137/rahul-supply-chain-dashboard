@@ -1,8 +1,16 @@
 import unittest
+from io import BytesIO
 
 import pandas as pd
 
-from dashboard_checks import build_data_quality_report, safe_margin
+from dashboard_checks import (
+    build_data_quality_report,
+    build_dataset_profile,
+    csv_download_bytes,
+    anonymized_customer_keys,
+    privacy_safe_view,
+    safe_margin,
+)
 
 
 class DashboardChecksTests(unittest.TestCase):
@@ -50,6 +58,38 @@ class DashboardChecksTests(unittest.TestCase):
         self.assertEqual(report.loc['Product price source columns differ', 'Records'], 0)
         self.assertEqual(report.loc['Exploratory profit formula differs', 'Records'], 1)
         self.assertEqual(report.loc['Exploratory profit formula differs', 'Result'], 'REVIEW')
+
+    def test_dataset_profile_and_privacy_safe_csv_are_generated_from_input(self):
+        frame = pd.DataFrame({
+            'Customer_Key': ['Customer_1', 'Customer_2'],
+            'Product Name': ['Item A', 'Item B'],
+            'Customer Id': [1001, 1002],
+            'Sales': [20.0, 30.0],
+        })
+
+        profile = build_dataset_profile(frame, source_column_count=3).set_index('Metric')
+        self.assertEqual(profile.loc['Records', 'Value'], 2)
+        self.assertEqual(profile.loc['Source file columns', 'Value'], 3)
+        self.assertEqual(profile.loc['Anonymized customers', 'Value'], 2)
+
+        safe_frame = privacy_safe_view(frame, ['Customer Id'])
+        exported = pd.read_csv(BytesIO(csv_download_bytes(safe_frame)))
+        self.assertEqual(
+            list(exported.columns),
+            ['Customer_Key', 'Product Name', 'Sales'],
+        )
+        self.assertEqual(len(exported), 2)
+
+    def test_order_customer_id_is_anonymized_as_customer_key(self):
+        source = pd.DataFrame({
+            'Order Customer Id': ['cust-b', 'cust-a', 'cust-b'],
+            'Customer Id': ['fallback-a', 'fallback-b', 'fallback-c'],
+        })
+
+        keys = anonymized_customer_keys(source)
+
+        self.assertEqual(keys.iloc[0], keys.iloc[2])
+        self.assertNotEqual(keys.iloc[0], keys.iloc[1])
 
 
 if __name__ == '__main__':

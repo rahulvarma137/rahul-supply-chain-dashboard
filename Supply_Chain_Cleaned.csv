@@ -1,4 +1,4 @@
-Sales,Order Profit Per Order,Order Item Quantity,Product Name,Category Name,Market,Customer Segment,Delivery Status,Shipping Mode,Order Item Discount Rate,Order Region,Order Item Id,Customer_Key
+Sales,Order Profit Per Order,Order Item Quantity,Product Name,Category Name,Market,Customer Segment,Delivery Status,Shipping Mode,Order Item Discount Rate,Order Region,Order Customer Id,Customer_Key
 499.95,159.69,5,Nike Men's Free 5.0+ Running Shoe,Cardio Equipment,Pacific Asia,Consumer,Late delivery,Standard Class,0.06,South Asia,3043,3043
 199.95,48.71,5,Under Armour Girls' Toddler Spine Surge Runni,Shop By Sport,LATAM,Consumer,Shipping on time,Standard Class,0.16,Central America,3073,3073
 199.99,87.36,1,Pelican Sunstream 100 Kayak,Water Sports,LATAM,Consumer,Shipping on time,Standard Class,0.09,Central America,3073,3073

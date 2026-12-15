@@ -23,6 +23,10 @@ class DashboardAppSmokeTests(unittest.TestCase):
                 'Data Quality & Explorer',
             ],
         )
+        subheaders = [header.value for header in app.subheader]
+        self.assertIn('Live Checks on the Complete Dashboard Dataset', subheaders)
+        self.assertIn('Live Dataset Profile', subheaders)
+        self.assertNotIn('External 15-Step Data Quality Audit Reference', subheaders)
         downloads = app.get('download_button')
         self.assertEqual(
             [button.label for button in downloads],

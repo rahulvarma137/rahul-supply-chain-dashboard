@@ -1,3 +1,5 @@
+import random
+
 import pandas as pd
 
 
@@ -30,6 +32,73 @@ def _mismatch_count(frame, left_name, right_name, tolerance=0.01):
         return None
     comparable = left.notna() & right.notna()
     return int(left[comparable].sub(right[comparable]).abs().gt(tolerance).sum())
+
+
+def build_dataset_profile(frame, source_column_count=None):
+    profile = [
+        ('Records', len(frame)),
+        (
+            'Source file columns',
+            source_column_count if source_column_count is not None else len(frame.columns),
+        ),
+        ('Analysis columns', len(frame.columns)),
+        ('Missing cells', int(frame.isna().sum().sum())),
+        ('Exact duplicate rows', int(frame.duplicated().sum())),
+        ('Numeric columns', len(frame.select_dtypes(include='number').columns)),
+        (
+            'Text and categorical columns',
+            len(frame.select_dtypes(include=['object', 'string', 'category']).columns),
+        ),
+    ]
+    for column, label in (
+        ('Customer_Key', 'Anonymized customers'),
+        ('Product Name', 'Products'),
+        ('Category Name', 'Categories'),
+        ('Market', 'Markets'),
+        ('Order Region', 'Regions'),
+    ):
+        profile.append(
+            (label, int(frame[column].nunique()) if column in frame.columns else None)
+        )
+    return pd.DataFrame(profile, columns=['Metric', 'Value'])
+
+
+def privacy_safe_view(frame, private_columns):
+    return frame.drop(
+        columns=[column for column in private_columns if column in frame.columns],
+        errors='ignore',
+    )
+
+
+def csv_download_bytes(frame):
+    return frame.to_csv(index=False).encode('utf-8-sig')
+
+
+def anonymized_customer_keys(frame):
+    if 'Customer_Key' in frame.columns:
+        return frame['Customer_Key']
+    source_column = next(
+        (
+            column
+            for column in ('Order Customer Id', 'Customer Id')
+            if column in frame.columns
+        ),
+        None,
+    )
+    if source_column is None:
+        raise ValueError(
+            'Dataset must contain Customer_Key, Order Customer Id, or Customer Id.'
+        )
+    codes, unique_values = pd.factorize(frame[source_column], sort=True)
+    if (codes < 0).any():
+        raise ValueError(f'{source_column} contains missing customer identifiers.')
+    surrogate_ids = list(range(1, len(unique_values) + 1))
+    random.SystemRandom().shuffle(surrogate_ids)
+    return pd.Series(
+        [surrogate_ids[code] for code in codes],
+        index=frame.index,
+        dtype='int64',
+    )
 
 
 def build_data_quality_report(frame):

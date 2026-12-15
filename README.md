@@ -60,8 +60,8 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 ## Data Interpretation Notes
 
 - The Customer Value Index is a relative profitability score for the selected records, not Customer Lifetime Value (CLV) or a forecast.
-- Revenue and reported profit are summed across source rows. The privacy-safe dashboard data has no unique order identifier, so order-level deduplication and repeated-profit verification are not possible.
-- Live quality checks are calculated from the dashboard dataset. The 15-step audit figures are transcribed from an external workbook and are labeled separately; they may describe a different source snapshot.
+- Revenue and reported profit are summed across source rows. `Order Customer Id` is anonymized as `Customer_Key` and identifies a customer, not an order; it cannot be used for order-level deduplication.
+- Dataset profile and quality checks are calculated from the loaded dashboard data on each run; no static external audit figures are presented.
 
 ## Technology Stack
 
