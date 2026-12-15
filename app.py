@@ -1418,7 +1418,7 @@ with tabs[7]:
         ], columns=['Business Rule', 'Invalid Records', 'Status'])
         st.dataframe(business_validation, use_container_width=True, hide_index=True)
 
-        st.markdown('**Formula audit (source formula reconciliation)**')
+        st.markdown('**Historical Formula Audit (Imported Workbook — Gross Sales Basis)**)
         formula_audit = pd.DataFrame([
             ['Profit formula matches (within 0.01)', 7677],
             ['Profit formula mismatches', 172842],
@@ -1428,10 +1428,12 @@ with tabs[7]:
             ['Maximum absolute ratio difference', 0.6874968748],
         ], columns=['Metric', 'Value'])
         st.dataframe(formula_audit, use_container_width=True, hide_index=True)
-        st.warning(
-            'The supplied audit reports substantial formula mismatches. The dashboard does not '
-            'recalculate or overwrite source profit values; confirm the official business formula '
-            'with the data owner before using a formula-based what-if simulation.'
+        st.info(
+            'These figures are retained from the historical audit workbook. Their match counts '
+            'reproduce a comparison using Sales (gross, before discount) as the profit-ratio base. '
+            'The live validation above instead checks Order Profit Per Order ÷ Order Item Total '
+            '(net of discount) against Order Item Profit Ratio. These are different formulas and '
+            'their results should not be compared as if they were the same test.'
         )
 
         st.markdown('**Final quality checks from the audit workbook**')
