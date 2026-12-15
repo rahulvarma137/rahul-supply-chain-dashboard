@@ -1421,7 +1421,7 @@ with tabs[7]:
         ], columns=['Business Rule', 'Invalid Records', 'Status'])
         st.dataframe(business_validation, use_container_width=True, hide_index=True)
 
-        st.markdown('**Historical Formula Audit (Imported Workbook — Gross Sales Basis)**)
+        st.markdown('**Historical Formula Audit (Imported Workbook — Gross Sales Basis)**')
         formula_audit = pd.DataFrame([
             ['Profit formula matches (within 0.01)', 7677],
             ['Profit formula mismatches', 172842],
