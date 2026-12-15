@@ -114,11 +114,14 @@ input,textarea{color:#F3F7FF!important}
 [data-testid="stMetric"]:hover{transform:translateY(-3px);border-color:rgba(83,198,255,.65);box-shadow:0 12px 30px rgba(22,110,220,.2),inset 0 1px 0 rgba(255,255,255,.08)}
 [data-testid="stPlotlyChart"]{transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease;animation:apl-rise .68s cubic-bezier(.2,.75,.25,1) both}
 [data-testid="stPlotlyChart"]:hover{transform:translateY(-2px);border-color:rgba(83,198,255,.5);box-shadow:0 12px 30px rgba(22,110,220,.16)}
+[data-testid="stDataFrame"]{animation:apl-select-in .38s cubic-bezier(.2,.75,.25,1) both}
+.apl-selection-label{display:inline-flex;align-items:center;margin:8px 0 6px;padding:8px 12px;border:1px solid rgba(233,198,129,.42);border-left:3px solid #E9C681;border-radius:9px;background:linear-gradient(100deg,rgba(35,109,85,.3),rgba(181,140,72,.16));color:#FFF0B3;font-size:10px;font-weight:850;letter-spacing:.1em;animation:apl-select-in .32s ease-out both}
 [data-testid="stDataFrame"],[data-testid="stTable"]{transition:border-color .22s ease,box-shadow .22s ease}
 .stTabs [data-baseweb="tab"]{transition:background .2s ease,color .2s ease,transform .2s ease}
 .stTabs [data-baseweb="tab"]:hover{transform:translateY(-1px);color:#fff}
 .apl-section-banner{backdrop-filter:blur(12px)}
 @keyframes apl-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes apl-select-in{from{opacity:0;transform:translateY(9px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes apl-orbit{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-12px,10px,0) scale(1.04)}}
 @media(max-width:900px){.block-container{padding-left:1rem;padding-right:1rem}.apl-hero .headline{font-size:22px}.stTabs [data-baseweb="tab"]{padding:0 9px;font-size:12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
