@@ -411,32 +411,32 @@ with tabs[0]:
 # 04 — Market Share by Region | World Map
 
 st.markdown("### 04. Market Share by Region")
-st.caption("World Map | Regional Sales Distribution Across Countries")
+st.caption("World Map | Regional Net Revenue Distribution Across Countries")
 
 # Required columns validation
-required_cols = ["Sales", "Order Country", "Order Region"]
+required_cols = ["Order Item Total", "Order Country", "Order Region"]
 missing_cols = [col for col in required_cols if col not in filtered.columns]
 
 if missing_cols:
     st.warning(f"Required columns missing: {', '.join(missing_cols)}")
 
 else:
-    # Clean data
+    # Net revenue after item discounts
     map_data = filtered[
-        ["Sales", "Order Country", "Order Region"]
-    ].copy()
+        ["Order Item Total", "Order Country", "Order Region"]
+    ].copy().rename(columns={"Order Item Total": "Net Revenue"})
 
-    map_data["Sales"] = pd.to_numeric(
-        map_data["Sales"], errors="coerce"
+    map_data["Net Revenue"] = pd.to_numeric(
+        map_data["Net Revenue"], errors="coerce"
     )
 
     map_data = map_data.dropna(
-        subset=["Sales", "Order Country", "Order Region"]
+        subset=["Net Revenue", "Order Country", "Order Region"]
     )
 
     # Region-wise market share
     region_sales = (
-        map_data.groupby("Order Region")["Sales"]
+        map_data.groupby("Order Region")["Net Revenue"]
         .sum()
         .reset_index(name="Region Revenue")
     )
@@ -448,11 +448,11 @@ else:
         if total_revenue != 0 else 0
     )
 
-    # Country-wise sales
+    # Country-wise net revenue
     country_sales = (
         map_data.groupby(
             ["Order Country", "Order Region"]
-        )["Sales"]
+        )["Net Revenue"]
         .sum()
         .reset_index(name="Country Revenue")
     )
@@ -493,7 +493,7 @@ else:
             "#35E0B0",
             "#B5FF6D"
         ],
-        title="Global Sales Distribution & Regional Market Share",
+        title="Global Net Revenue Distribution & Regional Market Share",
         labels={
             "Country Share (%)": "Country Share (%)",
             "Order Region": "Region"
