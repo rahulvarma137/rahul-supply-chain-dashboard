@@ -719,10 +719,10 @@ else:
             Products=('Product Name', 'nunique')
         )
 
-        category_tree['Margin'] = (
-            category_tree['Profit'] /
-            category_tree['Revenue'].replace(0, float('nan'))
-        ) * 100
+        category_tree['Margin'] = safe_margin(
+            category_tree['Profit'],
+            category_tree['Revenue'],
+        )
 
         left, right = st.columns([1.65, 1])
 

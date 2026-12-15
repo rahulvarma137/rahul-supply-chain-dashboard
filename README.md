@@ -62,7 +62,7 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 - The Customer Value Index is a relative profitability score for the selected records, not Customer Lifetime Value (CLV) or a forecast.
 - Revenue and reported profit are summed across source rows. `Order Customer Id` is anonymized as `Customer_Key`; it identifies a customer, not an order, so it cannot support order-level deduplication or profit verification.
 - Management insights use the active sidebar filters. Dataset profile and data-quality checks use the complete loaded dataset and are recalculated at runtime.
-- The dashboard flags invalid or missing discount rates, nonpositive revenue, missing or negative shipping durations, inconsistent delivery statuses, and mismatches in source financial fields. It does not silently correct these records or assume an unconfirmed profit formula.
+- The dashboard flags missing or invalid revenue, reported profit, quantity, discount and delivery-risk values; nonpositive revenue or quantity; negative shipping durations; inconsistent delivery statuses; and mismatches in source financial fields. It does not silently correct these records or assume an unconfirmed profit formula.
 - The customer identifier in `Supply_Chain_Cleaned.csv` is pseudonymized; direct customer names, addresses, and original IDs are not included.
 
 ## Validation

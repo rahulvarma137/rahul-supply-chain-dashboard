@@ -142,6 +142,32 @@ def build_data_quality_report(frame):
         add('Zero revenue records', int(sales.eq(0).sum()), 'Margins are undefined when total revenue is not positive.')
         add('Negative revenue records', int(sales.lt(0).sum()), 'Review negative Sales values before interpreting margins.')
 
+    reported_profit = _numeric_column(frame, 'Order Profit Per Order')
+    if reported_profit is None:
+        add('Missing or nonnumeric reported profit', None, '')
+    else:
+        add(
+            'Missing or nonnumeric reported profit',
+            int(reported_profit.isna().sum()),
+            'Based on Order Profit Per Order.',
+        )
+
+    quantity = _numeric_column(frame, 'Order Item Quantity')
+    if quantity is None:
+        add('Missing or nonnumeric order quantity', None, '')
+        add('Nonpositive order quantity', None, '')
+    else:
+        add(
+            'Missing or nonnumeric order quantity',
+            int(quantity.isna().sum()),
+            'Based on Order Item Quantity.',
+        )
+        add(
+            'Nonpositive order quantity',
+            int((quantity.notna() & quantity.le(0)).sum()),
+            'Order item quantities should be greater than zero.',
+        )
+
     durations = {}
     for column, label in (
         ('Days for shipping (real)', 'actual'),
@@ -192,16 +218,24 @@ def build_data_quality_report(frame):
         )
 
     risk = _numeric_column(frame, 'Late_delivery_risk')
+    if risk is None:
+        add('Missing or invalid late-delivery risk', None, '')
+    else:
+        add(
+            'Missing or invalid late-delivery risk',
+            int(risk.isna().sum() + (risk.notna() & ~risk.isin([0, 1])).sum()),
+            'Risk values must be numeric 0 or 1.',
+        )
+
     if status is None or risk is None:
         add('Late-delivery risk inconsistent with status', None, '')
     else:
-        comparable = risk.notna() & status.notna()
-        invalid_risk = ~risk.isin([0, 1])
+        comparable = risk.notna() & risk.isin([0, 1]) & status.notna()
         expected_risk = status.eq('Late delivery').fillna(False).astype(int)
         mismatched_status = risk.ne(expected_risk)
         add(
             'Late-delivery risk inconsistent with status',
-            int((comparable & (invalid_risk | mismatched_status)).sum()),
+            int((comparable & mismatched_status).sum()),
             'Risk is compared with whether Delivery Status is Late delivery.',
         )
 
@@ -218,7 +252,6 @@ def build_data_quality_report(frame):
 
     total = _numeric_column(frame, 'Order Item Total')
     ratio = _numeric_column(frame, 'Order Item Profit Ratio')
-    reported_profit = _numeric_column(frame, 'Order Profit Per Order')
     if total is None or ratio is None or reported_profit is None:
         add('Exploratory profit formula differs', None, '')
     else:
