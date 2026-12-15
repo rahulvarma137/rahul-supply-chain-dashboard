@@ -1319,6 +1319,16 @@ with tabs[7]:
 
     st.subheader('Live Financial & Operational Validation (Current Privacy-Safe File)')
     quality_checks = []
+    gross_sales_total = float(pd.to_numeric(df['Sales'], errors='coerce').sum())
+    net_revenue_total = float(pd.to_numeric(df['Order Item Total'], errors='coerce').sum())
+    total_profit_value = float(total_profit(df))
+    net_margin_value = total_profit_value / net_revenue_total * 100 if net_revenue_total else 0.0
+    quality_checks.extend([
+        ['Gross Sales total', round(gross_sales_total, 2), 'Source total from Sales; reference basis, before discounts'],
+        ['Net Revenue total', round(net_revenue_total, 2), 'Source total from Order Item Total; after discounts'],
+        ['Total Profit (item-line basis)', round(total_profit_value, 2), 'Sum of Order Profit Per Order; no unsupported order-level roll-up'],
+        ['Net Profit Margin (%)', round(net_margin_value, 4), 'Total item-line profit ÷ Net Revenue × 100'],
+    ])
     discount_rate = df['Order Item Discount Rate']
     quality_checks.append(['Discount rate outside 0–1 or missing', int((~discount_rate.between(0, 1)).sum()), 'Check source discount-rate values'])
     quality_checks.append(['Zero or negative net revenue records', int((df['Order Item Total'] <= 0).sum()), 'Review non-positive Order Item Total values'])
@@ -1327,7 +1337,7 @@ with tabs[7]:
     net_sales_mismatch = int((~np.isclose(df['Order Item Total'], df['Sales'] - df['Order Item Discount'], atol=0.011, rtol=0)).sum())
     quality_checks.append(['Net Sales vs gross sales − discount mismatches', net_sales_mismatch, 'Expected Order Item Total = Sales − Order Item Discount (rounding tolerance 0.011)'])
     discount_total_gap = float(df['Order Item Discount'].sum() - (df['Sales'].sum() - df['Order Item Total'].sum()))
-    quality_checks.append(['Recorded discount total vs gross-minus-net gap', round(discount_total_gap, 2), 'Small cent-level differences may occur because source item values are rounded'])
+    quality_checks.append(['Recorded discount total vs gross-minus-net gap', round(discount_total_gap, 2), 'Aggregate gap is caused by per-record cent rounding; inspect line-level values before treating it as an error'])
     profit_check = profit_validation(df)
     quality_checks.append(['Profit ratio mismatches beyond 0.006 rounding tolerance', profit_check['mismatches'], f"Compared {profit_check['compared']:,} rows against Order Item Profit Ratio"])
     if 'Benefit per order' in df.columns:
@@ -1356,6 +1366,33 @@ with tabs[7]:
     ])
     quality_checks_df = pd.DataFrame(quality_checks, columns=['Validation Check', 'Records / Result', 'Recommended Review'])
     st.dataframe(quality_checks_df, use_container_width=True, hide_index=True)
+
+    st.markdown('**Profitability aggregation reconciliation**')
+    reconciliation_rows = []
+    reconciliation_groups = [
+        ('Customer', 'Customer_Key'),
+        ('Product', 'Product Name'),
+        ('Category', 'Category Name'),
+        ('Market', 'Market'),
+    ]
+    for label, group_col in reconciliation_groups:
+        grouped = grouped_metrics(df, group_col)
+        revenue_ok = bool(np.isclose(grouped['Revenue'].sum(), net_revenue_total, atol=0.01, rtol=0))
+        gross_ok = bool(np.isclose(grouped['Gross Sales'].sum(), gross_sales_total, atol=0.01, rtol=0))
+        profit_ok = bool(np.isclose(grouped['Profit'].sum(), total_profit_value, atol=0.01, rtol=0))
+        reconciliation_rows.append([
+            label,
+            len(grouped),
+            'PASS' if revenue_ok else 'FAIL',
+            'PASS' if gross_ok else 'FAIL',
+            'PASS' if profit_ok else 'FAIL',
+        ])
+    reconciliation_df = pd.DataFrame(
+        reconciliation_rows,
+        columns=['Profitability Level', 'Groups', 'Net Revenue Reconciles', 'Gross Sales Reconciles', 'Profit Reconciles']
+    )
+    st.dataframe(reconciliation_df, use_container_width=True, hide_index=True)
+    st.caption('Each customer, product, category and market aggregation is reconciled back to the full-dataset financial totals. Profit remains item-line based because the source has no Order Id column.')
     st.caption('Financial formula checks and operational checks are recalculated from the currently loaded privacy-safe dataset at runtime. Profit is treated as item-line data because it reconciles to Order Item Profit Ratio; no unique-order total is claimed where Order Id is absent. Checks do not overwrite source records.')
 
     st.subheader('Complete 15-Step Data Quality Audit')
