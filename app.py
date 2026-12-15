@@ -1374,6 +1374,7 @@ with tabs[7]:
         ('Product', 'Product Name'),
         ('Category', 'Category Name'),
         ('Market', 'Market'),
+        ('Region', 'Order Region'),
     ]
     for label, group_col in reconciliation_groups:
         grouped = grouped_metrics(df, group_col)
