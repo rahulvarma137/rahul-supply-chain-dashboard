@@ -3,6 +3,7 @@ import os
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+import plotly.graph_objects as go
 from dashboard_checks import (
     anonymized_customer_keys,
     build_data_quality_report,
@@ -13,9 +14,42 @@ from dashboard_checks import (
 )
 
 # Consistent colour system across all dashboard sections
-px.defaults.template = 'plotly_dark'
 px.defaults.color_discrete_sequence = ['#31D7FF', '#35E0B0', '#A56BFF', '#FFB84D', '#FF4FA3', '#4D8DFF', '#F16B73', '#22C5C9']
 px.defaults.labels = {}
+px.defaults.template = go.layout.Template(
+    layout=go.Layout(
+        paper_bgcolor='rgba(0,0,0,0)',
+        plot_bgcolor='rgba(0,0,0,0)',
+        font=dict(family='Inter, sans-serif', color='#DCE6FA', size=12),
+        title=dict(
+            x=0.02,
+            xanchor='left',
+            font=dict(color='#F7F9FF', size=17),
+        ),
+        margin=dict(l=22, r=22, t=62, b=24),
+        colorway=px.defaults.color_discrete_sequence,
+        xaxis=dict(
+            showgrid=True,
+            gridcolor='rgba(146,170,215,.12)',
+            zerolinecolor='rgba(146,170,215,.2)',
+            automargin=True,
+            title_standoff=10,
+        ),
+        yaxis=dict(
+            showgrid=False,
+            zerolinecolor='rgba(146,170,215,.2)',
+            automargin=True,
+            title_standoff=10,
+        ),
+        legend=dict(bgcolor='rgba(0,0,0,0)', borderwidth=0),
+        hoverlabel=dict(
+            bgcolor='#101B34',
+            font=dict(family='Inter, sans-serif', color='#F4F7FF'),
+            bordercolor='rgba(104,164,255,.35)',
+        ),
+        transition=dict(duration=420, easing='cubic-in-out'),
+    )
+)
 st.set_page_config(page_title='APL Logistics | Supply Chain Intelligence', page_icon='📊', layout='wide')
 
 st.markdown("""
@@ -72,7 +106,20 @@ hr{border-color:rgba(111,153,255,.22)}
 .apl-kpi-products{background:linear-gradient(125deg,#A83278,#E0449B 58%,#FF79B7)}
 [data-baseweb="select"]>div,[data-baseweb="input"]>div,[data-baseweb="textarea"]>div{background:#111D3B!important;border-color:#344B7C!important;color:#F3F7FF!important}
 input,textarea{color:#F3F7FF!important}
+.apl-hero:after{animation:apl-orbit 12s ease-in-out infinite}
+.apl-kpi{animation:apl-rise .65s cubic-bezier(.2,.75,.25,1) both}
+[data-testid="stMetric"]{transition:transform .22s ease,border-color .22s ease,box-shadow .22s ease;animation:apl-rise .55s cubic-bezier(.2,.75,.25,1) both}
+[data-testid="stMetric"]:hover{transform:translateY(-3px);border-color:rgba(83,198,255,.65);box-shadow:0 12px 30px rgba(22,110,220,.2),inset 0 1px 0 rgba(255,255,255,.08)}
+[data-testid="stPlotlyChart"]{transition:transform .24s ease,border-color .24s ease,box-shadow .24s ease;animation:apl-rise .68s cubic-bezier(.2,.75,.25,1) both}
+[data-testid="stPlotlyChart"]:hover{transform:translateY(-2px);border-color:rgba(83,198,255,.5);box-shadow:0 12px 30px rgba(22,110,220,.16)}
+[data-testid="stDataFrame"],[data-testid="stTable"]{transition:border-color .22s ease,box-shadow .22s ease}
+.stTabs [data-baseweb="tab"]{transition:background .2s ease,color .2s ease,transform .2s ease}
+.stTabs [data-baseweb="tab"]:hover{transform:translateY(-1px);color:#fff}
+.apl-section-banner{backdrop-filter:blur(12px)}
+@keyframes apl-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@keyframes apl-orbit{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(-12px,10px,0) scale(1.04)}}
 @media(max-width:900px){.block-container{padding-left:1rem;padding-right:1rem}.apl-hero .headline{font-size:22px}.stTabs [data-baseweb="tab"]{padding:0 9px;font-size:12px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
 </style>
 """, unsafe_allow_html=True)
 
