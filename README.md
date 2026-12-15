@@ -14,8 +14,8 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 ## Dataset Information
 
 - Total Records: 180,519
-- Analytical Columns: 12
-- Dataset Size: Approximately 23.24 MB
+- Analytical Columns: 13
+- Dataset Size: Approximately 24.2 MiB
 - Customer identifiers: Anonymized
 - Missing Values in Public Dataset: 0
 
