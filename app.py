@@ -70,7 +70,7 @@ input,textarea{color:#F3F7FF!important}
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_CANDIDATES = [os.path.join(BASE_DIR, 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'data', 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'APL_Logistics.csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics.csv')]
 PRIVATE_COLUMNS = ['Customer Fname', 'Customer Lname', 'Customer Street', 'Customer Zipcode', 'Customer City', 'Customer State', 'Customer Country', 'Customer Id', 'Order Customer Id', 'Latitude', 'Longitude']
-REQUIRED_COLUMNS = ['Sales', 'Order Profit Per Order', 'Order Item Quantity', 'Product Name', 'Category Name', 'Market', 'Customer Segment', 'Delivery Status', 'Shipping Mode', 'Order Item Discount Rate', 'Order Region', 'Order Country', 'Order Status', 'Days for shipping (real)', 'Days for shipment (scheduled)']
+REQUIRED_COLUMNS = ['Sales', 'Order Profit Per Order', 'Order Item Total', 'Order Item Profit Ratio', 'Order Item Discount', 'Order Item Product Price', 'Order Item Quantity', 'Product Name', 'Category Name', 'Market', 'Customer Segment', 'Delivery Status', 'Shipping Mode', 'Order Item Discount Rate', 'Order Region', 'Order Country', 'Order Status', 'Days for shipping (real)', 'Days for shipment (scheduled)']
 
 @st.cache_data(show_spinner='Loading APL Logistics source data...')
 def load_data(path):
@@ -148,54 +148,53 @@ for col, selected in filter_map.items():
     if selected:
         filtered = filtered[filtered[col].isin(selected)]
 filtered = filtered[filtered['Discount (%)'].fillna(0).between(discount_range[0], discount_range[1])].copy()
-def order_profit_inconsistency_count(frame):
-    if 'Order Id' not in frame.columns:
-        return None
-    order_profit_counts = frame.groupby('Order Id')['Order Profit Per Order'].nunique(dropna=True)
-    return int((order_profit_counts > 1).sum())
-
-def order_selection_is_complete(frame):
-    # A filtered item-level view may contain only part of an order. In that case,
-    # assigning the full order profit to the selected rows would distort margin.
-    if 'Order Id' not in frame.columns or 'Order Id' not in df.columns:
-        return False
-    if frame['Order Id'].isna().any():
-        return False
-    selected_counts = frame.groupby('Order Id').size()
-    source_counts = df.groupby('Order Id').size().reindex(selected_counts.index)
-    return bool(source_counts.notna().all() and selected_counts.equals(source_counts))
+def profit_validation(frame):
+    net_sales = pd.to_numeric(frame['Order Item Total'], errors='coerce')
+    source_profit = pd.to_numeric(frame['Order Profit Per Order'], errors='coerce')
+    source_ratio = pd.to_numeric(frame['Order Item Profit Ratio'], errors='coerce')
+    comparable = net_sales.notna() & net_sales.ne(0) & source_profit.notna() & source_ratio.notna()
+    implied_ratio = source_profit[comparable] / net_sales[comparable]
+    ratio_difference = (implied_ratio - source_ratio[comparable]).abs()
+    tolerance = 0.006
+    return {
+        'compared': int(comparable.sum()),
+        'within_tolerance': int((ratio_difference <= tolerance).sum()),
+        'mismatches': int((ratio_difference > tolerance).sum()),
+        'tolerance': tolerance
+    }
 
 def total_profit(frame):
-    # Deduplicate only when the selection contains every item row for each order
-    # and the reported order-profit value is consistent within each order.
-    if order_selection_is_complete(frame) and order_profit_inconsistency_count(frame) == 0:
-        return frame.drop_duplicates('Order Id')['Order Profit Per Order'].sum()
-    return frame['Order Profit Per Order'].sum()
+    # The source profit field behaves as an item-line value in this dataset.
+    # Sum each source record once; do not deduplicate by a missing/unverified Order Id.
+    return pd.to_numeric(frame['Order Profit Per Order'], errors='coerce').sum()
 
 def profit_calculation_basis(frame):
-    if 'Order Id' not in frame.columns:
-        return 'Record-level sum: Order Id is unavailable, so unique-order profit cannot be verified.'
-    if frame['Order Id'].isna().any():
-        return 'Record-level fallback: some Order Id values are missing.'
-    if not order_selection_is_complete(frame):
-        return 'Record-level fallback: filters may include only part of an order.'
-    if order_profit_inconsistency_count(frame):
-        return 'Record-level fallback: Order Profit Per Order is inconsistent within one or more orders.'
-    return 'Order-level total: one reported Order Profit Per Order value counted per unique Order Id.'
+    check = profit_validation(frame)
+    if check['compared'] == 0:
+        return 'Record-level source profit sum; item-profit-ratio validation is unavailable.'
+    scope = 'Order Id is absent, so no unique-order roll-up is claimed. ' if 'Order Id' not in frame.columns else 'Profit is aggregated at item-line level. '
+    return (
+        f"Item-line profit sum. {scope}"
+        f"Profit ÷ Net Sales is checked against Order Item Profit Ratio: "
+        f"{check['within_tolerance']:,}/{check['compared']:,} rows within "
+        f"{check['tolerance']:.3f} rounding tolerance."
+    )
 
-revenue = filtered['Sales'].sum()
+revenue = filtered['Order Item Total'].sum()
+gross_sales = filtered['Sales'].sum()
+discount_amount = filtered['Order Item Discount'].sum()
 profit = total_profit(filtered)
 margin = profit / revenue * 100 if revenue else 0
-st.caption(f'Profit calculation basis: {profit_calculation_basis(filtered)}')
+st.caption(f'Net revenue basis: Order Item Total. Gross sales: {gross_sales:,.2f} | Recorded discounts: {discount_amount:,.2f}. Profit calculation basis: {profit_calculation_basis(filtered)}')
 records = len(filtered)
 customers = filtered['Customer_Key'].nunique()
 product_count = filtered['Product Name'].nunique()
 quantity = filtered['Order Item Quantity'].sum()
 st.caption(f'Showing {records:,} of {len(df):,} source records after filters.')
 kpi_items = [
-    ('Revenue', f'{revenue:,.2f}', 'revenue'),
+    ('Net Revenue', f'{revenue:,.2f}', 'revenue'),
     ('Profit', f'{profit:,.2f}', 'profit'),
-    ('Profit Margin', f'{margin:.2f}%', 'margin'),
+    ('Net Profit Margin', f'{margin:.2f}%', 'margin'),
     ('Records', f'{records:,}', 'records'),
     ('Customers', f'{customers:,}', 'customers'),
     ('Products', f'{product_count:,}', 'products'),
@@ -214,28 +213,16 @@ for row_start in (0, 3):
 tabs = st.tabs(['Executive Overview', 'Customer Intelligence', 'Product & Category', 'Discount Analyzer', 'Market & Geography', 'Delivery & Shipping', 'Business Insights', 'Data Quality & Explorer'])
 
 def grouped_metrics(frame, group_col):
-    order_level_groups = {'Customer_Key', 'Customer Segment', 'Market', 'Order Region', 'Order Country', 'Delivery Status', 'Shipping Mode', 'Order Status'}
-    can_dedupe_orders = (
-        'Order Id' in frame.columns
-        and group_col in order_level_groups
-        and order_selection_is_complete(frame)
-        and order_profit_inconsistency_count(frame) == 0
-        and (frame.groupby('Order Id')[group_col].nunique(dropna=False) <= 1).all()
+    # All profitability groups are built from item-line records. Revenue uses
+    # Order Item Total (after discount); Sales is retained as Gross Sales.
+    result = frame.groupby(group_col, dropna=False, as_index=False).agg(
+        Revenue=('Order Item Total', 'sum'),
+        Gross Sales=('Sales', 'sum'),
+        Discount=('Order Item Discount', 'sum'),
+        Profit=('Order Profit Per Order', 'sum'),
+        Records=('Sales', 'size'),
+        Quantity=('Order Item Quantity', 'sum')
     )
-    if can_dedupe_orders:
-        order_rows = frame.groupby(['Order Id', group_col], dropna=False, as_index=False).agg(
-            Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'first'),
-            Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum')
-        )
-        result = order_rows.groupby(group_col, dropna=False, as_index=False).agg(
-            Revenue=('Revenue', 'sum'), Profit=('Profit', 'sum'),
-            Records=('Records', 'sum'), Quantity=('Quantity', 'sum')
-        )
-    else:
-        result = frame.groupby(group_col, dropna=False, as_index=False).agg(
-            Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'),
-            Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum')
-        )
     result['Profit Margin (%)'] = (result['Profit'] / result['Revenue'].replace(0, pd.NA) * 100).fillna(0)
     return result
 with tabs[0]:
@@ -248,10 +235,11 @@ with tabs[0]:
     # 01 — Executive KPI Intelligence
     st.markdown("### 01. Executive KPI Intelligence")
     e1, e2, e3, e4 = st.columns(4)
-    e1.metric("Total Revenue", f"{revenue:,.0f}")
-    e2.metric("Total Profit", f"{profit:,.0f}")
-    e3.metric("Profit Margin", f"{margin:.2f}%")
-    e4.metric("Total Quantity", f"{quantity:,.0f}")
+    e1.metric("Net Revenue", f"{revenue:,.0f}")
+    e2.metric("Gross Sales", f"{gross_sales:,.0f}")
+    e3.metric("Total Profit", f"{profit:,.0f}")
+    e4.metric("Net Profit Margin", f"{margin:.2f}%")
+    st.caption(f"Recorded discounts: {discount_amount:,.2f} | Total quantity: {quantity:,.0f}. Net margin = item-line profit ÷ net revenue.")
 
     st.divider()
 
@@ -681,7 +669,9 @@ else:
     product_tree = filtered.groupby(
         ['Category Name', 'Product Name'], as_index=False
     ).agg(
-        Revenue=('Sales', 'sum'),
+        Revenue=('Order Item Total', 'sum'),
+        Gross Sales=('Sales', 'sum'),
+        Discount=('Order Item Discount', 'sum'),
         Profit=('Order Profit Per Order', 'sum'),
         Quantity=('Order Item Quantity', 'sum')
     )
@@ -862,7 +852,7 @@ else:
                 height=350
             )
 
-        st.caption('Product/category profit uses the source Order Profit Per Order field summed across item records. It is not an item-level profit allocation; do not interpret product/category profit totals as validated order-level profit attribution.')
+        st.caption('Product/category profit is aggregated from item-line records. The source Order Profit Per Order field is cross-checked against Order Item Total × Order Item Profit Ratio; margins use net revenue (Order Item Total).')
         st.caption(
             f"Portfolio average profit margin: {avg_product_margin:.2f}% "
             "| Treemap area represents revenue; colour represents profit margin. "
@@ -1096,7 +1086,7 @@ with tabs[1]:
     cv1.metric('Average Customer Value Index', f'{avg_cvi:.2f}/100')
     cv2.metric('Highest Customer CVI', f'{customer["Customer Value Index (CVI)"].max():.2f}/100' if len(customer) else 'N/A')
     cv3.metric('Loss-making Customers', f'{int((customer["Profit"] < 0).sum()):,}')
-    st.caption('CVI = customer aggregate profit ÷ highest positive customer aggregate profit × 100. Negative-profit and zero-profit customers receive 0. This is a relative profitability score within the current filtered selection, not customer lifetime value (CLV). Customer profit uses the order-aware basis when a complete, consistent Order Id is available; otherwise it is a record-level sum.')
+    st.caption('CVI = customer aggregate item-line profit ÷ highest positive customer aggregate item-line profit × 100. Negative-profit and zero-profit customers receive 0. This is a relative profitability score within the current filtered selection, not customer lifetime value (CLV). Profit is summed once per item-line record and validated against the item profit ratio.')
     a, b = st.columns(2)
     with a:
         st.plotly_chart(px.bar(customer.nlargest(10, 'Profit').sort_values('Profit'), x='Profit', y='Customer_Key', orientation='h', title='Top 10 Customers by Profit (Anonymized Key)'), use_container_width=True, key='plotly_chart_5')
@@ -1140,12 +1130,12 @@ with tabs[3]:
     bins = [-0.001, 0, 5, 10, 15, 20, 25.001]
     labels = ['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–25%']
     discount['Discount Band'] = pd.cut(discount['Discount (%)'], bins=bins, labels=labels)
-    summary = discount.groupby('Discount Band', observed=False).agg(Records=('Sales', 'size'), Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum')).reset_index()
+    summary = discount.groupby('Discount Band', observed=False).agg(Records=('Sales', 'size'), Revenue=('Order Item Total', 'sum'), Gross Sales=('Sales', 'sum'), Discount=('Order Item Discount', 'sum'), Profit=('Order Profit Per Order', 'sum')).reset_index()
     summary['Profit Margin (%)'] = (summary['Profit'] / summary['Revenue'].replace(0, pd.NA) * 100).fillna(0)
     no_discount = discount[discount['Discount (%)'].fillna(0) == 0]
     with_discount = discount[discount['Discount (%)'].fillna(0) > 0]
-    no_discount_revenue = no_discount['Sales'].sum()
-    discounted_revenue = with_discount['Sales'].sum()
+    no_discount_revenue = no_discount['Order Item Total'].sum()
+    discounted_revenue = with_discount['Order Item Total'].sum()
     no_discount_margin = (no_discount['Order Profit Per Order'].sum() / no_discount_revenue * 100) if no_discount_revenue else None
     discounted_margin = (with_discount['Order Profit Per Order'].sum() / discounted_revenue * 100) if discounted_revenue else None
     if no_discount_margin is not None and discounted_margin is not None and no_discount_margin != 0:
@@ -1162,7 +1152,7 @@ with tabs[3]:
     st.caption(f'Discount Impact Ratio = (no-discount margin − discounted margin) ÷ |no-discount margin| × 100. Margin gap: {gap_display}. Positive values indicate lower observed margin in discounted records; this is association, not proof of causation.')
     st.plotly_chart(px.bar(summary, x='Discount Band', y='Profit Margin (%)', title='Profit Margin by Discount Band', text_auto='.2f'), use_container_width=True, key='plotly_chart_11')
     st.dataframe(summary, use_container_width=True)
-    st.caption('Discount-band profit is summed at record level because a validated method to allocate order-level profit across different item discount bands is not available. Interpret these margins as record-level descriptive metrics.')
+    st.caption('Discount-band profit is summed from item-line profit records, and margin uses net revenue (Order Item Total). Interpret these comparisons as descriptive associations, not causal effects.')
     st.warning('Discount-band results show observed association only. They do not prove that discounts caused a change in profit. A what-if profit simulation is not included because a validated profit recalculation formula is not established in this project.')
 with tabs[4]:
     st.subheader('Market, Region & Country Intelligence')
@@ -1299,13 +1289,13 @@ with tabs[6]:
     full_market = grouped_metrics(df, 'Market').sort_values('Profit', ascending=False)
     full_discount = df.copy()
     full_discount['Discount Band'] = pd.cut(full_discount['Discount (%)'], bins=[-0.001, 0, 5, 10, 15, 20, 25.001], labels=['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–25%'])
-    disc_margin = full_discount.groupby('Discount Band', observed=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'))
+    disc_margin = full_discount.groupby('Discount Band', observed=False).agg(Revenue=('Order Item Total', 'sum'), Gross Sales=('Sales', 'sum'), Discount=('Order Item Discount', 'sum'), Profit=('Order Profit Per Order', 'sum'))
     disc_margin['Margin (%)'] = disc_margin['Profit'] / disc_margin['Revenue'] * 100
     loss_customers = int((full_customer < 0).sum())
     loss_products = int((full_product < 0).sum())
-    st.markdown(f"\n        - Overall revenue: **{df['Sales'].sum():,.2f}**\n        - Overall profit: **{total_profit(df):,.2f}**\n        - Overall profit margin: **{(total_profit(df) / df['Sales'].sum() * 100) if df['Sales'].sum() else 0:.2f}%**\n        - Customers with negative aggregate profit: **{loss_customers:,}**\n        - Products with negative aggregate profit: **{loss_products:,}**\n        - Highest-profit market in the full dataset: **{full_market.iloc[0]['Market']}**\n        - Discount-band margins should be reviewed as observational patterns, not causal effects.\n        ")
+    st.markdown(f"\n        - Overall net revenue: **{df['Order Item Total'].sum():,.2f}**\n        - Overall gross sales: **{df['Sales'].sum():,.2f}**\n        - Overall profit: **{total_profit(df):,.2f}**\n        - Overall net profit margin: **{(total_profit(df) / df['Order Item Total'].sum() * 100) if df['Order Item Total'].sum() else 0:.2f}%**\n        - Customers with negative aggregate profit: **{loss_customers:,}**\n        - Products with negative aggregate profit: **{loss_products:,}**\n        - Highest-profit market in the full dataset: **{full_market.iloc[0]['Market']}**\n        - Discount-band margins should be reviewed as observational patterns, not causal effects.\n        ")
     st.info('Scope: FULL DATASET. This management summary intentionally ignores sidebar filters; its figures are not the same as the currently filtered views in the other dashboard sections.')
-    st.caption(f'Full-dataset profit basis: {profit_calculation_basis(df)} Product-level profit remains a record-level sum because order-level profit cannot be reliably allocated to individual products without a validated item-profit measure.')
+    st.caption(f'Full-dataset profit basis: {profit_calculation_basis(df)} Product-level profit is the sum of item-line profit records; the source item-profit ratio is used as an independent validation check.')
     st.subheader('Discount Margin Reference')
     st.dataframe(disc_margin.reset_index(), use_container_width=True)
     st.subheader('Management Action Areas')
@@ -1328,7 +1318,16 @@ with tabs[7]:
     quality_checks = []
     discount_rate = df['Order Item Discount Rate']
     quality_checks.append(['Discount rate outside 0–1 or missing', int((~discount_rate.between(0, 1)).sum()), 'Check source discount-rate values'])
-    quality_checks.append(['Zero or negative revenue records', int((df['Sales'] <= 0).sum()), 'Review non-positive sales values'])
+    quality_checks.append(['Zero or negative net revenue records', int((df['Order Item Total'] <= 0).sum()), 'Review non-positive Order Item Total values'])
+    gross_sales_mismatch = int((~np.isclose(df['Sales'], df['Order Item Product Price'] * df['Order Item Quantity'], atol=0.011, rtol=0)).sum())
+    quality_checks.append(['Gross Sales vs unit price × quantity mismatches', gross_sales_mismatch, 'Expected Sales = Order Item Product Price × Order Item Quantity'])
+    net_sales_mismatch = int((~np.isclose(df['Order Item Total'], df['Sales'] - df['Order Item Discount'], atol=0.011, rtol=0)).sum())
+    quality_checks.append(['Net Sales vs gross sales − discount mismatches', net_sales_mismatch, 'Expected Order Item Total = Sales − Order Item Discount (rounding tolerance 0.011)'])
+    profit_check = profit_validation(df)
+    quality_checks.append(['Profit ratio mismatches beyond 0.006 rounding tolerance', profit_check['mismatches'], f"Compared {profit_check['compared']:,} rows against Order Item Profit Ratio"])
+    if 'Benefit per order' in df.columns:
+        benefit_mismatch = int((~np.isclose(df['Order Profit Per Order'], df['Benefit per order'], atol=0.000001, rtol=0, equal_nan=True)).sum())
+        quality_checks.append(['Benefit per order vs source profit mismatches', benefit_mismatch, 'These source fields are expected to match in this dataset'])
     shipping_cols = ['Days for shipping (real)', 'Days for shipment (scheduled)']
     missing_shipping = int(df[shipping_cols].isna().any(axis=1).sum())
     quality_checks.append(['Missing actual/scheduled shipping duration', missing_shipping, 'Review incomplete delivery-duration records'])
@@ -1345,16 +1344,14 @@ with tabs[7]:
     expected_status.loc[df['Shipping Delay (Days)'] == 0] = 'Shipping on time'
     mismatch = int((comparable & expected_status.ne(df['Delivery Status']).fillna(False)).sum())
     quality_checks.append(['Delivery status vs actual/scheduled duration mismatch', mismatch, 'Investigate status-duration mismatches'])
-    if 'Order Id' in df.columns:
-        repeated_order_rows = int(df['Order Id'].duplicated(keep='first').sum())
-        inconsistent_order_profit = order_profit_inconsistency_count(df)
-        quality_checks.append(['Repeated item rows belonging to existing Order Ids', repeated_order_rows, 'Expected in item-level order data; use unique-order profit where valid'])
-        quality_checks.append(['Orders with inconsistent Order Profit Per Order', inconsistent_order_profit, 'Resolve before order-level profit aggregation'])
-    else:
-        quality_checks.append(['Order-level profit validation', 'Not available', 'Order Id is absent; dashboard must disclose record-level profit basis'])
+    quality_checks.append([
+        'Order Id available for unique-order reconciliation',
+        'Yes' if 'Order Id' in df.columns else 'No',
+        'No order-level deduplication is performed; the financial KPIs use validated item-line profit records.'
+    ])
     quality_checks_df = pd.DataFrame(quality_checks, columns=['Validation Check', 'Records / Result', 'Recommended Review'])
     st.dataframe(quality_checks_df, use_container_width=True, hide_index=True)
-    st.caption('These checks are recalculated from the currently loaded privacy-safe dataset at runtime. They do not overwrite or automatically correct source records.')
+    st.caption('Financial formula checks and operational checks are recalculated from the currently loaded privacy-safe dataset at runtime. Profit is treated as item-line data because it reconciles to Order Item Profit Ratio; no unique-order total is claimed where Order Id is absent. Checks do not overwrite source records.')
 
     st.subheader('Complete 15-Step Data Quality Audit')
     audit_steps = pd.DataFrame([
