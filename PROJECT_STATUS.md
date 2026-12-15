@@ -8,7 +8,7 @@ Last verified: 2026-12-15 (Asia/Kolkata)
 - Working branch: `reviewer-validation-fixes`
 - Open pull request: https://github.com/rahulvarma137/rahul-supply-chain-dashboard/pull/1
 - PR state: Open, draft, mergeable; not merged.
-- Last verified PR head: `b2a7bf555648a46459ead18da6545a2f60255548`
+- PR head SHA: use the live head SHA shown on PR #1; do not rely on a copied SHA.
 - Streamlit deployment: https://rahul-supply-chain-intelligence.streamlit.app/
 
 ## Current phase
