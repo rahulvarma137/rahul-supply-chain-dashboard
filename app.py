@@ -12,6 +12,7 @@ from dashboard_checks import (
     privacy_safe_view,
     safe_margin,
 )
+from dashboard_charts import render_interactive_chart
 
 # Premium emerald, champagne and sea-glass palette across dashboard charts.
 px.defaults.color_discrete_sequence = ['#58E0BB', '#E9C681', '#72B7FF', '#FF8A78', '#B5A0FF', '#8ED9E5', '#F1A7C5', '#B8D38B']
@@ -251,6 +252,10 @@ for row_start in (0, 3):
                 '</div>',
                 unsafe_allow_html=True
             )
+st.caption(
+    'Charts are interactive: click a point or use box/lasso selection to see '
+    'the selected chart values in a table.'
+)
 tabs = st.tabs(['Executive Overview', 'Customer Intelligence', 'Product & Category', 'Discount Analyzer', 'Market & Geography', 'Delivery & Shipping', 'Business Insights', 'Data Quality & Explorer'])
 
 def grouped_metrics(frame, group_col):
@@ -282,9 +287,9 @@ with tabs[0]:
     segment_data = segment_data.sort_values('Revenue', ascending=False)
 
     segment_colors = {
-        'Consumer': '#31D7FF',
-        'Corporate': '#A56BFF',
-        'Home Office': '#35E0B0'
+        'Consumer': '#39E6B2',
+        'Corporate': '#FFD166',
+        'Home Office': '#5DA9FF'
     }
 
     if not segment_data.empty:
@@ -363,7 +368,7 @@ with tabs[0]:
                 height=440,
                 margin=dict(l=15, r=15, t=65, b=15)
             )
-            st.plotly_chart(
+            render_interactive_chart(
                 fig, use_container_width=True, key='exec_segment_bubble'
             )
 
@@ -375,7 +380,7 @@ with tabs[0]:
                 orientation='h',
                 color='Profit Margin (%)',
                 color_continuous_scale=[
-                    '#FF4FA3', '#A56BFF', '#31D7FF', '#35E0B0'
+                    '#FF6B8A', '#A78BFA', '#5DA9FF', '#39E6B2'
                 ],
                 text='Profit Margin (%)',
                 hover_data=['Revenue', 'Profit', 'Records'],
@@ -390,7 +395,7 @@ with tabs[0]:
                 height=440,
                 margin=dict(l=15, r=45, t=65, b=15)
             )
-            st.plotly_chart(
+            render_interactive_chart(
                 fig, use_container_width=True, key='exec_segment_margin'
             )
     else:
@@ -422,7 +427,7 @@ with tabs[0]:
         )
         fig.update_traces(textinfo='label+percent')
         fig.update_layout(height=390)
-        st.plotly_chart(fig, use_container_width=True, key='exec_profit_health')
+        render_interactive_chart(fig, use_container_width=True, key='exec_profit_health')
 
     with p2:
         fig = px.bar(
@@ -434,7 +439,7 @@ with tabs[0]:
             title='Profit Record Comparison'
         )
         fig.update_layout(height=390)
-        st.plotly_chart(fig, use_container_width=True, key='exec_profit_records')
+        render_interactive_chart(fig, use_container_width=True, key='exec_profit_records')
 
     st.divider()
 
@@ -518,11 +523,11 @@ with tabs[0]:
                 "Market Share (%)": ":.2f"
             },
             color_continuous_scale=[
-                "#142B53",
-                "#087EAB",
-                "#00B8D9",
-                "#35E0B0",
-                "#B5FF6D"
+                "#14382E",
+                "#167B61",
+                "#39B98D",
+                "#FFD166",
+                "#FFF0B3"
             ],
             title="Global Sales Distribution & Regional Market Share",
             labels={
@@ -555,7 +560,7 @@ with tabs[0]:
             )
         )
 
-        st.plotly_chart(
+        render_interactive_chart(
             fig_region_map,
             use_container_width=True,
             key="exec_market_share_world_map"
@@ -593,7 +598,7 @@ with tabs[0]:
             y='Order Region',
             orientation='h',
             color='Profit Margin (%)',
-            color_continuous_scale='Turbo',
+            color_continuous_scale=['#FF6B8A', '#FFD166', '#39E6B2', '#5DA9FF'],
             text='Revenue',
             hover_data=['Profit', 'Records', 'Profit Margin (%)'],
             title='Top 15 Regions by Revenue'
@@ -603,7 +608,7 @@ with tabs[0]:
             textposition='outside'
         )
         fig.update_layout(height=550)
-        st.plotly_chart(fig, use_container_width=True, key='exec_region_bar')
+        render_interactive_chart(fig, use_container_width=True, key='exec_region_bar')
 
         st.divider()
 
@@ -619,7 +624,7 @@ with tabs[0]:
                 color='Profit Margin (%)',
                 hover_name='Order Region',
                 hover_data=['Quantity'],
-                color_continuous_scale='Turbo',
+                color_continuous_scale=['#FF6B8A', '#FFD166', '#39E6B2', '#5DA9FF'],
                 size_max=55,
                 title='Region Revenue vs Profit — Bubble Size = Records'
             )
@@ -629,7 +634,7 @@ with tabs[0]:
                 line_color='#FF4FA3'
             )
             fig.update_layout(height=470)
-            st.plotly_chart(fig, use_container_width=True, key='exec_region_bubble')
+            render_interactive_chart(fig, use_container_width=True, key='exec_region_bubble')
 
         st.divider()
 
@@ -649,13 +654,13 @@ with tabs[0]:
                 x='Order Region',
                 y='Revenue',
                 markers=True,
-                color_discrete_sequence=['#31D7FF'],
+                color_discrete_sequence=['#39E6B2'],
                 hover_data=['Profit', 'Profit Margin (%)'],
                 title='Revenue Across Top 15 Regions'
             )
             fig.update_traces(line_width=4, marker_size=10)
             fig.update_layout(height=420)
-            st.plotly_chart(fig, use_container_width=True, key='exec_region_line')
+            render_interactive_chart(fig, use_container_width=True, key='exec_region_line')
 
         st.divider()
 
@@ -675,7 +680,7 @@ with tabs[0]:
                 title='Delivery Status Distribution'
             )
             fig.update_layout(height=400)
-            st.plotly_chart(fig, use_container_width=True, key='exec_delivery')
+            render_interactive_chart(fig, use_container_width=True, key='exec_delivery')
 
         with d2:
             fig = px.bar(
@@ -683,12 +688,12 @@ with tabs[0]:
                 x='Delivery Status',
                 y='Revenue',
                 color='Profit',
-                color_continuous_scale='RdYlGn',
+                color_continuous_scale=['#FF6B8A', '#FFD166', '#39E6B2'],
                 title='Revenue by Delivery Status',
                 hover_data=['Profit', 'Records']
             )
             fig.update_layout(height=400)
-            st.plotly_chart(fig, use_container_width=True, key='exec_delivery_revenue')
+            render_interactive_chart(fig, use_container_width=True, key='exec_delivery_revenue')
 
         st.divider()
 
@@ -814,7 +819,7 @@ with tabs[0]:
                     paper_bgcolor='rgba(0,0,0,0)',
                     plot_bgcolor='rgba(0,0,0,0)'
                 )
-                st.plotly_chart(
+                render_interactive_chart(
                     fig, use_container_width=True,
                     key='exec_product_treemap'
                 )
@@ -843,7 +848,7 @@ with tabs[0]:
                     xaxis_title='Profit',
                     coloraxis_colorbar=dict(title='Margin %')
                 )
-                st.plotly_chart(
+                render_interactive_chart(
                     fig, use_container_width=True,
                     key='exec_category_profitability'
                 )
@@ -928,29 +933,29 @@ with tabs[0]:
                 "LOSS-MAKING RECORDS",
                 f"{loss_records:,}",
                 f"{loss_record_rate:.1f}% of filtered records",
-                "#FF4F78",
-                "linear-gradient(130deg,#8F234F,#E04478)"
+                "#FF6B8A",
+                "linear-gradient(130deg,#7C2941,#D84F70)"
             ),
             (
                 "LOSS-MAKING CUSTOMERS",
                 f"{loss_customers:,}",
                 "Negative aggregate customer profit",
-                "#FFB84D",
-                "linear-gradient(130deg,#98551C,#E9A23B)"
+                "#FFD166",
+                "linear-gradient(130deg,#76552D,#C89B46)"
             ),
             (
                 "LOSS-MAKING PRODUCTS",
                 f"{loss_products:,}",
                 "Negative aggregate product profit",
-                "#A56BFF",
-                "linear-gradient(130deg,#512A9C,#995CF0)"
+                "#A78BFA",
+                "linear-gradient(130deg,#473A7F,#8066D8)"
             ),
             (
                 "LOSS EXPOSURE",
                 f"{loss_exposure:,.0f}",
                 "Sum of negative-profit records",
-                "#31D7FF",
-                "linear-gradient(130deg,#0757A8,#168DD8)"
+                "#5DA9FF",
+                "linear-gradient(130deg,#234E78,#3D83C4)"
             )
         ]
 
@@ -1016,22 +1021,22 @@ with tabs[0]:
                     color='Market',
                     points=False,
                     color_discrete_sequence=[
-                        '#31D7FF', '#A56BFF', '#35E0B0',
-                        '#FFB84D', '#FF4FA3'
+                        '#39E6B2', '#FFD166', '#5DA9FF',
+                        '#FF6B8A', '#A78BFA'
                     ],
                     title='Profit Distribution Across Global Markets'
                 )
                 fig.add_hline(
                     y=0,
                     line_dash='dash',
-                    line_color='#FF4FA3',
+                    line_color='#FF6B8A',
                     annotation_text='Zero Profit'
                 )
                 fig.update_layout(
                     height=470,
                     margin=dict(l=15, r=15, t=65, b=15)
                 )
-                st.plotly_chart(
+                render_interactive_chart(
                     fig,
                     use_container_width=True,
                     key='exec_risk_market_box'
@@ -1045,7 +1050,7 @@ with tabs[0]:
                     y='Market',
                     orientation='h',
                     color='Loss_Exposure',
-                    color_continuous_scale=['#FFB84D', '#FF4F78'],
+                    color_continuous_scale=['#FFD166', '#FF6B8A'],
                     text='Loss_Exposure',
                     hover_data=['Loss_Records', 'Total_Profit'],
                     title='Market-wise Loss Exposure'
@@ -1059,7 +1064,7 @@ with tabs[0]:
                     height=470,
                     margin=dict(l=15, r=45, t=65, b=15)
                 )
-                st.plotly_chart(
+                render_interactive_chart(
                     fig,
                     use_container_width=True,
                     key='exec_risk_market_exposure'
@@ -1123,11 +1128,11 @@ with tabs[1]:
     st.caption('CVI = customer aggregate reported profit ÷ highest positive customer profit in the current selection × 100; negative and zero-profit customers score 0. It is a relative profitability index, not Customer Lifetime Value (CLV), a forecast, or a measure of future value.')
     a, b = st.columns(2)
     with a:
-        st.plotly_chart(px.bar(customer.nlargest(10, 'Profit').sort_values('Profit'), x='Profit', y='Customer_Key', orientation='h', title='Top 10 Customers by Profit (Anonymized Key)'), use_container_width=True, key='plotly_chart_5')
+        render_interactive_chart(px.bar(customer.nlargest(10, 'Profit').sort_values('Profit'), x='Profit', y='Customer_Key', orientation='h', title='Top 10 Customers by Profit (Anonymized Key)'), use_container_width=True, key='plotly_chart_5')
     with b:
-        st.plotly_chart(px.bar(customer.nsmallest(10, 'Profit').sort_values('Profit'), x='Profit', y='Customer_Key', orientation='h', title='Bottom 10 Customers by Profit (Anonymized Key)'), use_container_width=True, key='plotly_chart_6')
+        render_interactive_chart(px.bar(customer.nsmallest(10, 'Profit').sort_values('Profit'), x='Profit', y='Customer_Key', orientation='h', title='Bottom 10 Customers by Profit (Anonymized Key)'), use_container_width=True, key='plotly_chart_6')
     status_counts = customer['Profit Status'].value_counts().rename_axis('Status').reset_index(name='Customers')
-    st.plotly_chart(px.bar(status_counts, x='Status', y='Customers', title='Customer Profitability Groups'), use_container_width=True, key='plotly_chart_7')
+    render_interactive_chart(px.bar(status_counts, x='Status', y='Customers', title='Customer Profitability Groups'), use_container_width=True, key='plotly_chart_7')
     st.dataframe(customer.sort_values('Profit', ascending=False), use_container_width=True)
     st.caption('Customer_Key is generated for analysis. Names, original IDs and contact/location details are not shown.')
 with tabs[2]:
@@ -1149,10 +1154,10 @@ with tabs[2]:
     st.caption('Category Margin = category aggregate profit ÷ category aggregate revenue × 100. The highest-margin category is shown for the current filter selection.')
     a, b = st.columns(2)
     with a:
-        st.plotly_chart(px.bar(product.nlargest(10, 'Revenue').sort_values('Revenue'), x='Revenue', y='Product Name', orientation='h', title='Top 10 Products by Revenue'), use_container_width=True, key='plotly_chart_8')
+        render_interactive_chart(px.bar(product.nlargest(10, 'Revenue').sort_values('Revenue'), x='Revenue', y='Product Name', orientation='h', title='Top 10 Products by Revenue'), use_container_width=True, key='plotly_chart_8')
     with b:
-        st.plotly_chart(px.bar(product.nsmallest(10, 'Profit').sort_values('Profit'), x='Profit', y='Product Name', orientation='h', title='10 Lowest-Profit Products'), use_container_width=True, key='plotly_chart_9')
-    st.plotly_chart(px.bar(category.sort_values('Profit'), x='Profit', y='Category Name', orientation='h', color='Profit Margin (%)', title='Category Profit and Margin'), use_container_width=True, key='plotly_chart_10')
+        render_interactive_chart(px.bar(product.nsmallest(10, 'Profit').sort_values('Profit'), x='Profit', y='Product Name', orientation='h', title='10 Lowest-Profit Products'), use_container_width=True, key='plotly_chart_9')
+    render_interactive_chart(px.bar(category.sort_values('Profit'), x='Profit', y='Category Name', orientation='h', color='Profit Margin (%)', title='Category Profit and Margin'), use_container_width=True, key='plotly_chart_10')
     st.subheader('Detailed Product Table')
     st.dataframe(product.sort_values('Profit', ascending=False), use_container_width=True)
     st.subheader('Detailed Category Table')
@@ -1184,7 +1189,7 @@ with tabs[3]:
     di2.metric('No-Discount Margin', f'{no_discount_margin:.2f}%' if no_discount_margin is not None else 'N/A')
     di3.metric('Discounted Margin', f'{discounted_margin:.2f}%' if discounted_margin is not None else 'N/A')
     st.caption(f'Discount Impact Ratio = (no-discount margin − discounted margin) ÷ |no-discount margin| × 100. Margin gap: {gap_display}. Positive values indicate lower observed margin in discounted records; this is association, not proof of causation.')
-    st.plotly_chart(px.bar(summary, x='Discount Band', y='Profit Margin (%)', title='Profit Margin by Discount Band', text_auto='.2f'), use_container_width=True, key='plotly_chart_11')
+    render_interactive_chart(px.bar(summary, x='Discount Band', y='Profit Margin (%)', title='Profit Margin by Discount Band', text_auto='.2f'), use_container_width=True, key='plotly_chart_11')
     st.dataframe(summary, use_container_width=True)
     st.warning('Discount-band results show observed association only. They do not prove that discounts caused a change in profit. A what-if profit simulation is not included because a validated profit recalculation formula is not established in this project.')
 with tabs[4]:
@@ -1235,33 +1240,33 @@ with tabs[4]:
             fig_rev = px.bar(
                 rev_top, x='Revenue', y=column, orientation='h',
                 title=f'Top {min(top_n, len(section))} by Revenue',
-                text='Revenue', color_discrete_sequence=['#2878B5',
+                text='Revenue', color_discrete_sequence=['#39B98D',
                 ], hover_data={'Profit':':,.0f', 'Profit Margin (%)':':.2f', 'Records':':,'}
             )
             fig_rev.update_traces(texttemplate='%{x:,.3s}', textposition='outside', cliponaxis=False, marker_line_width=0)
             geo_chart_style(fig_rev, max(330, 30 * len(rev_top) + 100))
-            st.plotly_chart(fig_rev, use_container_width=True, key=f'geo_revenue_{chart_key}')
+            render_interactive_chart(fig_rev, use_container_width=True, key=f'geo_revenue_{chart_key}')
         with c2:
             fig_profit = px.bar(
                 profit_top, x='Profit', y=column, orientation='h',
                 title=f'Top {min(top_n, len(section))} by Profit',
                 text='Profit', color='Profit',
-                color_continuous_scale=['#D65B63', '#E8B34D', '#159B83'],
+                color_continuous_scale=['#FF6B8A', '#FFD166', '#39E6B2'],
                 hover_data={'Revenue':':,.0f', 'Profit Margin (%)':':.2f', 'Records':':,'}
             )
             fig_profit.update_traces(texttemplate='%{x:,.3s}', textposition='outside', cliponaxis=False, marker_line_width=0)
             geo_chart_style(fig_profit, max(330, 30 * len(profit_top) + 100))
-            st.plotly_chart(fig_profit, use_container_width=True, key=f'geo_profit_{chart_key}')
+            render_interactive_chart(fig_profit, use_container_width=True, key=f'geo_profit_{chart_key}')
 
         fig_margin = px.bar(
             margin_pool, x='Profit Margin (%)', y=column, orientation='h',
             title=f'Profit Margin — Selected Revenue Leaders',
-            text='Profit Margin (%)', color_discrete_sequence=['#0F9D91'],
+            text='Profit Margin (%)', color_discrete_sequence=['#39B98D'],
             hover_data={'Revenue':':,.0f', 'Profit':':,.0f', 'Records':':,'}
         )
         fig_margin.update_traces(texttemplate='%{x:.2f}%', textposition='outside', cliponaxis=False, marker_line_width=0)
         geo_chart_style(fig_margin, max(300, 27 * len(margin_pool) + 100))
-        st.plotly_chart(fig_margin, use_container_width=True, key=f'geo_margin_{chart_key}')
+        render_interactive_chart(fig_margin, use_container_width=True, key=f'geo_margin_{chart_key}')
 
         with st.expander(f'View complete {label.lower()} performance table', expanded=False):
             display = section.sort_values('Profit', ascending=False)
@@ -1298,9 +1303,9 @@ with tabs[5]:
     shipping = grouped_metrics(filtered, 'Shipping Mode')
     a, b = st.columns(2)
     with a:
-        st.plotly_chart(px.bar(delivery, x='Delivery Status', y='Records', color='Delivery Status', title='Records by Delivery Status'), use_container_width=True, key='plotly_chart_14')
+        render_interactive_chart(px.bar(delivery, x='Delivery Status', y='Records', color='Delivery Status', title='Records by Delivery Status'), use_container_width=True, key='plotly_chart_14')
     with b:
-        st.plotly_chart(px.bar(shipping, x='Shipping Mode', y='Profit', color='Shipping Mode', title='Profit by Shipping Mode'), use_container_width=True, key='plotly_chart_15')
+        render_interactive_chart(px.bar(shipping, x='Shipping Mode', y='Profit', color='Shipping Mode', title='Profit by Shipping Mode'), use_container_width=True, key='plotly_chart_15')
     st.markdown('**Actual vs Scheduled Shipping Duration**')
     duration = filtered.groupby('Shipping Mode', as_index=False).agg(Actual_Days=('Days for shipping (real)', 'mean'), Scheduled_Days=('Days for shipment (scheduled)', 'mean'), Average_Delay=('Shipping Delay (Days)', 'mean'))
     st.dataframe(duration, use_container_width=True)
@@ -1313,8 +1318,8 @@ with tabs[5]:
     delivery_mode['Cancellation (%)'] = (delivery_mode['Shipping canceled'] / (delivery_mode['Non-canceled Records'] + delivery_mode['Shipping canceled']).replace(0, pd.NA) * 100).fillna(0)
     st.markdown('**Late Delivery and Cancellation Rate by Shipping Mode**')
     st.dataframe(delivery_mode[['Shipping Mode', 'Non-canceled Records', 'Late delivery', 'Shipping canceled', 'Late Delivery (%)', 'Cancellation (%)']], use_container_width=True)
-    st.plotly_chart(px.bar(delivery_mode, x='Shipping Mode', y='Late Delivery (%)', title='Late Delivery Rate by Shipping Mode (Canceled Excluded)', text_auto='.2f'), use_container_width=True, key='plotly_chart_16')
-    st.plotly_chart(px.bar(duration.melt(id_vars='Shipping Mode', value_vars=['Actual_Days', 'Scheduled_Days'], var_name='Duration Type', value_name='Average Days'), x='Shipping Mode', y='Average Days', color='Duration Type', barmode='group', title='Average Actual vs Scheduled Shipping Days'), use_container_width=True, key='plotly_chart_17')
+    render_interactive_chart(px.bar(delivery_mode, x='Shipping Mode', y='Late Delivery (%)', title='Late Delivery Rate by Shipping Mode (Canceled Excluded)', text_auto='.2f'), use_container_width=True, key='plotly_chart_16')
+    render_interactive_chart(px.bar(duration.melt(id_vars='Shipping Mode', value_vars=['Actual_Days', 'Scheduled_Days'], var_name='Duration Type', value_name='Average Days'), x='Shipping Mode', y='Average Days', color='Duration Type', barmode='group', title='Average Actual vs Scheduled Shipping Days'), use_container_width=True, key='plotly_chart_17')
     st.caption('No separate shipping-cost field is available in the source. This section analyzes delivery status and shipping duration, not shipping cost.')
 with tabs[6]:
     st.subheader('Business Insights and Management Review')

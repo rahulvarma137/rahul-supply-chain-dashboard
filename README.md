@@ -39,6 +39,7 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 - Market and regional comparisons
 - Delivery status and shipping mode analysis
 - Interactive filters for business exploration
+- Colorful charts with smooth transitions and point/box/lasso selection; selected chart values appear in a summary table
 - Management insights scoped to the current filter selection
 - Live checks for financial reconciliation, discount validity, shipping durations, and delivery status
 - Privacy-safe filtered CSV exports
