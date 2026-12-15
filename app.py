@@ -154,12 +154,22 @@ def order_profit_inconsistency_count(frame):
     order_profit_counts = frame.groupby('Order Id')['Order Profit Per Order'].nunique(dropna=True)
     return int((order_profit_counts > 1).sum())
 
+def order_selection_is_complete(frame):
+    # A filtered item-level view may contain only part of an order. In that case,
+    # assigning the full order profit to the selected rows would distort margin.
+    if 'Order Id' not in frame.columns or 'Order Id' not in df.columns:
+        return False
+    if frame['Order Id'].isna().any():
+        return False
+    selected_counts = frame.groupby('Order Id').size()
+    source_counts = df.groupby('Order Id').size().reindex(selected_counts.index)
+    return bool(source_counts.notna().all() and selected_counts.equals(source_counts))
+
 def total_profit(frame):
-    # Order Profit Per Order may be repeated across item rows in some source versions.
-    # Deduplicate only when a complete Order Id key exists and profit is consistent.
-    if 'Order Id' in frame.columns and frame['Order Id'].notna().all():
-        if order_profit_inconsistency_count(frame) == 0:
-            return frame.drop_duplicates('Order Id')['Order Profit Per Order'].sum()
+    # Deduplicate only when the selection contains every item row for each order
+    # and the reported order-profit value is consistent within each order.
+    if order_selection_is_complete(frame) and order_profit_inconsistency_count(frame) == 0:
+        return frame.drop_duplicates('Order Id')['Order Profit Per Order'].sum()
     return frame['Order Profit Per Order'].sum()
 
 def profit_calculation_basis(frame):
@@ -167,6 +177,8 @@ def profit_calculation_basis(frame):
         return 'Record-level sum: Order Id is unavailable, so unique-order profit cannot be verified.'
     if frame['Order Id'].isna().any():
         return 'Record-level fallback: some Order Id values are missing.'
+    if not order_selection_is_complete(frame):
+        return 'Record-level fallback: filters may include only part of an order.'
     if order_profit_inconsistency_count(frame):
         return 'Record-level fallback: Order Profit Per Order is inconsistent within one or more orders.'
     return 'Order-level total: one reported Order Profit Per Order value counted per unique Order Id.'
@@ -206,7 +218,7 @@ def grouped_metrics(frame, group_col):
     can_dedupe_orders = (
         'Order Id' in frame.columns
         and group_col in order_level_groups
-        and frame['Order Id'].notna().all()
+        and order_selection_is_complete(frame)
         and order_profit_inconsistency_count(frame) == 0
         and (frame.groupby('Order Id')[group_col].nunique(dropna=False) <= 1).all()
     )
