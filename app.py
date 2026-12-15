@@ -217,12 +217,13 @@ def grouped_metrics(frame, group_col):
     # Order Item Total (after discount); Sales is retained as Gross Sales.
     result = frame.groupby(group_col, dropna=False, as_index=False).agg(
         Revenue=('Order Item Total', 'sum'),
-        Gross Sales=('Sales', 'sum'),
+        Gross_Sales=('Sales', 'sum'),
         Discount=('Order Item Discount', 'sum'),
         Profit=('Order Profit Per Order', 'sum'),
         Records=('Sales', 'size'),
         Quantity=('Order Item Quantity', 'sum')
     )
+    result = result.rename(columns={'Gross_Sales': 'Gross Sales'})
     result['Profit Margin (%)'] = (result['Profit'] / result['Revenue'].replace(0, pd.NA) * 100).fillna(0)
     return result
 with tabs[0]:
@@ -670,11 +671,12 @@ else:
         ['Category Name', 'Product Name'], as_index=False
     ).agg(
         Revenue=('Order Item Total', 'sum'),
-        Gross Sales=('Sales', 'sum'),
+        Gross_Sales=('Sales', 'sum'),
         Discount=('Order Item Discount', 'sum'),
         Profit=('Order Profit Per Order', 'sum'),
         Quantity=('Order Item Quantity', 'sum')
     )
+    product_tree = product_tree.rename(columns={'Gross_Sales': 'Gross Sales'})
 
     if not product_tree.empty:
         product_tree['Margin'] = (
@@ -1130,7 +1132,7 @@ with tabs[3]:
     bins = [-0.001, 0, 5, 10, 15, 20, 25.001]
     labels = ['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–25%']
     discount['Discount Band'] = pd.cut(discount['Discount (%)'], bins=bins, labels=labels)
-    summary = discount.groupby('Discount Band', observed=False).agg(Records=('Sales', 'size'), Revenue=('Order Item Total', 'sum'), Gross Sales=('Sales', 'sum'), Discount=('Order Item Discount', 'sum'), Profit=('Order Profit Per Order', 'sum')).reset_index()
+    summary = discount.groupby('Discount Band', observed=False).agg(Records=('Sales', 'size'), Revenue=('Order Item Total', 'sum'), Gross_Sales=('Sales', 'sum'), Discount=('Order Item Discount', 'sum'), Profit=('Order Profit Per Order', 'sum')).reset_index().rename(columns={'Gross_Sales': 'Gross Sales'})
     summary['Profit Margin (%)'] = (summary['Profit'] / summary['Revenue'].replace(0, pd.NA) * 100).fillna(0)
     no_discount = discount[discount['Discount (%)'].fillna(0) == 0]
     with_discount = discount[discount['Discount (%)'].fillna(0) > 0]
@@ -1289,7 +1291,7 @@ with tabs[6]:
     full_market = grouped_metrics(df, 'Market').sort_values('Profit', ascending=False)
     full_discount = df.copy()
     full_discount['Discount Band'] = pd.cut(full_discount['Discount (%)'], bins=[-0.001, 0, 5, 10, 15, 20, 25.001], labels=['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–25%'])
-    disc_margin = full_discount.groupby('Discount Band', observed=False).agg(Revenue=('Order Item Total', 'sum'), Gross Sales=('Sales', 'sum'), Discount=('Order Item Discount', 'sum'), Profit=('Order Profit Per Order', 'sum'))
+    disc_margin = full_discount.groupby('Discount Band', observed=False).agg(Revenue=('Order Item Total', 'sum'), Gross_Sales=('Sales', 'sum'), Discount=('Order Item Discount', 'sum'), Profit=('Order Profit Per Order', 'sum')).rename(columns={'Gross_Sales': 'Gross Sales'})
     disc_margin['Margin (%)'] = disc_margin['Profit'] / disc_margin['Revenue'] * 100
     loss_customers = int((full_customer < 0).sum())
     loss_products = int((full_product < 0).sum())
