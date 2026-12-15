@@ -245,8 +245,8 @@ with tabs[0]:
     st.divider()
 
     # 02 —     # 02 — Premium Segment Intelligence
-    st.markdown("### 02. Revenue & Profit by Customer Segment")
-    st.caption("Segment-level revenue scale, profit contribution and margin intelligence.")
+    st.markdown("### 02. Net Revenue & Profit by Customer Segment")
+    st.caption("Segment-level net revenue scale, profit contribution and net margin intelligence.")
 
     segment_data = grouped_metrics(filtered, 'Customer Segment')
     segment_data = segment_data.sort_values('Revenue', ascending=False)
@@ -1114,10 +1114,10 @@ with tabs[2]:
     cat1.metric('Highest Category Margin', f'{best_category_margin:.2f}%')
     cat2.metric('Category', best_category_name)
     cat3.metric('Categories Analyzed', f'{len(category):,}')
-    st.caption('Category Margin = category aggregate profit ÷ category aggregate revenue × 100. The highest-margin category is shown for the current filter selection.')
+    st.caption('Category Net Margin = category aggregate item-line profit ÷ category net revenue (Order Item Total) × 100. The highest-margin category is shown for the current filter selection.')
     a, b = st.columns(2)
     with a:
-        st.plotly_chart(px.bar(product.nlargest(10, 'Revenue').sort_values('Revenue'), x='Revenue', y='Product Name', orientation='h', title='Top 10 Products by Revenue'), use_container_width=True, key='plotly_chart_8')
+        st.plotly_chart(px.bar(product.nlargest(10, 'Revenue').sort_values('Revenue'), x='Revenue', y='Product Name', orientation='h', title='Top 10 Products by Net Revenue'), use_container_width=True, key='plotly_chart_8')
     with b:
         st.plotly_chart(px.bar(product.nsmallest(10, 'Profit').sort_values('Profit'), x='Profit', y='Product Name', orientation='h', title='10 Lowest-Profit Products'), use_container_width=True, key='plotly_chart_9')
     st.plotly_chart(px.bar(category.sort_values('Profit'), x='Profit', y='Category Name', orientation='h', color='Profit Margin (%)', title='Category Profit and Margin'), use_container_width=True, key='plotly_chart_10')
@@ -1155,11 +1155,11 @@ with tabs[3]:
     st.plotly_chart(px.bar(summary, x='Discount Band', y='Profit Margin (%)', title='Profit Margin by Discount Band', text_auto='.2f'), use_container_width=True, key='plotly_chart_11')
     st.dataframe(summary, use_container_width=True)
     st.caption('Discount-band profit is summed from item-line profit records, and margin uses net revenue (Order Item Total). Interpret these comparisons as descriptive associations, not causal effects.')
-    st.warning('Discount-band results show observed association only. They do not prove that discounts caused a change in profit. A what-if profit simulation is not included because a validated profit recalculation formula is not established in this project.')
+    st.warning('Discount-band results show observed association only. They do not prove that discounts caused a change in profit. No what-if simulation is included because the source does not provide a validated cost and repricing model for hypothetical discount changes.')
 with tabs[4]:
     st.subheader('Market, Region & Country Intelligence')
     st.markdown('<div class="apl-section-banner">05 · GEOGRAPHIC REVENUE, PROFIT &amp; MARGIN</div>', unsafe_allow_html=True)
-    st.caption('Explore geographic performance through revenue scale, profit contribution and weighted profitability. All figures respond to the sidebar filters.')
+    st.caption('Explore geographic performance through net revenue scale, item-line profit contribution and weighted net profitability. All figures respond to the sidebar filters.')
 
     # Consistent visual treatment for the geographic charts.
     def geo_chart_style(fig, height=390):
@@ -1189,7 +1189,7 @@ with tabs[4]:
 
         st.markdown(f'<div class="geo-heading"><span>{label.upper()} PERFORMANCE</span><small>{len(section):,} geographic entities</small></div>', unsafe_allow_html=True)
         m1, m2, m3, m4 = st.columns(4)
-        m1.metric(f'{label} Revenue', f'{total_revenue:,.0f}')
+        m1.metric(f'{label} Net Revenue', f'{total_revenue:,.0f}')
         m2.metric(f'{label} Profit', f'{total_profit:,.0f}')
         m3.metric('Weighted Profit Margin', f'{weighted_margin:.2f}%')
         m4.metric('Revenue Leader', str(leader)[:22])
@@ -1201,7 +1201,7 @@ with tabs[4]:
         with c1:
             fig_rev = px.bar(
                 rev_top, x='Revenue', y=column, orientation='h',
-                title=f'Top {min(top_n, len(section))} by Revenue',
+                title=f'Top {min(top_n, len(section))} by Net Revenue',
                 text='Revenue', color_discrete_sequence=['#2878B5',
                 ], hover_data={'Profit':':,.0f', 'Profit Margin (%)':':.2f', 'Records':':,'}
             )
@@ -1222,7 +1222,7 @@ with tabs[4]:
 
         fig_margin = px.bar(
             margin_pool, x='Profit Margin (%)', y=column, orientation='h',
-            title=f'Profit Margin — Selected Revenue Leaders',
+            title=f'Net Profit Margin — Selected Net Revenue Leaders',
             text='Profit Margin (%)', color_discrete_sequence=['#0F9D91'],
             hover_data={'Revenue':':,.0f', 'Profit':':,.0f', 'Records':':,'}
         )
@@ -1237,7 +1237,7 @@ with tabs[4]:
                 use_container_width=True,
                 hide_index=True,
                 column_config={
-                    'Revenue': st.column_config.NumberColumn('Revenue', format='%.2f'),
+                    'Revenue': st.column_config.NumberColumn('Net Revenue', format='%.2f'),
                     'Profit': st.column_config.NumberColumn('Profit', format='%.2f'),
                     'Profit Margin (%)': st.column_config.NumberColumn('Profit Margin', format='%.2f%%'),
                     'Records': st.column_config.NumberColumn('Records', format='%d'),
@@ -1325,6 +1325,8 @@ with tabs[7]:
     quality_checks.append(['Gross Sales vs unit price × quantity mismatches', gross_sales_mismatch, 'Expected Sales = Order Item Product Price × Order Item Quantity'])
     net_sales_mismatch = int((~np.isclose(df['Order Item Total'], df['Sales'] - df['Order Item Discount'], atol=0.011, rtol=0)).sum())
     quality_checks.append(['Net Sales vs gross sales − discount mismatches', net_sales_mismatch, 'Expected Order Item Total = Sales − Order Item Discount (rounding tolerance 0.011)'])
+    discount_total_gap = float(df['Order Item Discount'].sum() - (df['Sales'].sum() - df['Order Item Total'].sum()))
+    quality_checks.append(['Recorded discount total vs gross-minus-net gap', round(discount_total_gap, 2), 'Small cent-level differences may occur because source item values are rounded'])
     profit_check = profit_validation(df)
     quality_checks.append(['Profit ratio mismatches beyond 0.006 rounding tolerance', profit_check['mismatches'], f"Compared {profit_check['compared']:,} rows against Order Item Profit Ratio"])
     if 'Benefit per order' in df.columns:
