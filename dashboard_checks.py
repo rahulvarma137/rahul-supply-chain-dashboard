@@ -1,0 +1,165 @@
+import pandas as pd
+
+
+DELIVERY_STATUSES = {
+    'Late delivery',
+    'Advance shipping',
+    'Shipping on time',
+    'Shipping canceled',
+}
+
+
+def safe_margin(profit, revenue):
+    if isinstance(revenue, pd.Series):
+        return profit.div(revenue.where(revenue > 0)).mul(100)
+    if pd.isna(profit) or pd.isna(revenue) or revenue <= 0:
+        return None
+    return profit / revenue * 100
+
+
+def _numeric_column(frame, name):
+    if name not in frame.columns:
+        return None
+    return pd.to_numeric(frame[name], errors='coerce')
+
+
+def _mismatch_count(frame, left_name, right_name, tolerance=0.01):
+    left = _numeric_column(frame, left_name)
+    right = _numeric_column(frame, right_name)
+    if left is None or right is None:
+        return None
+    comparable = left.notna() & right.notna()
+    return int(left[comparable].sub(right[comparable]).abs().gt(tolerance).sum())
+
+
+def build_data_quality_report(frame):
+    rows = []
+
+    def add(
+        check,
+        count,
+        details,
+        unavailable='Required source columns are missing.',
+        pass_status='PASS',
+    ):
+        if count is None:
+            rows.append((check, None, 'N/A', unavailable))
+        else:
+            rows.append((check, count, pass_status if count == 0 else 'REVIEW', details))
+
+    discount = _numeric_column(frame, 'Order Item Discount Rate')
+    if discount is None:
+        add('Discount rate outside 0-1', None, '')
+        add('Missing discount rates', None, '')
+    else:
+        add(
+            'Discount rate outside 0-1',
+            int((discount.notna() & ~discount.between(0, 1)).sum()),
+            'Rates are expected to be fractions between 0 and 1.',
+        )
+        add(
+            'Missing or nonnumeric discount rates',
+            int(discount.isna().sum()),
+            'Missing and nonnumeric values are excluded from filtered analysis.',
+        )
+
+    sales = _numeric_column(frame, 'Sales')
+    if sales is None:
+        add('Missing or nonnumeric revenue', None, '')
+        add('Zero revenue records', None, '')
+        add('Negative revenue records', None, '')
+    else:
+        add('Missing or nonnumeric revenue', int(sales.isna().sum()), 'Based on Sales.')
+        add('Zero revenue records', int(sales.eq(0).sum()), 'Margins are undefined when total revenue is not positive.')
+        add('Negative revenue records', int(sales.lt(0).sum()), 'Review negative Sales values before interpreting margins.')
+
+    durations = {}
+    for column, label in (
+        ('Days for shipping (real)', 'actual'),
+        ('Days for shipment (scheduled)', 'scheduled'),
+    ):
+        values = _numeric_column(frame, column)
+        durations[column] = values
+        if values is None:
+            add(f'Missing or nonnumeric {label} shipping days', None, '')
+            add(f'Negative {label} shipping days', None, '')
+        else:
+            add(
+                f'Missing or nonnumeric {label} shipping days',
+                int(values.isna().sum()),
+                f'Based on {column}.',
+            )
+            add(
+                f'Negative {label} shipping days',
+                int(values.lt(0).sum()),
+                'Shipping durations should not be negative.',
+            )
+
+    status = frame['Delivery Status'].astype('string') if 'Delivery Status' in frame.columns else None
+    if status is None:
+        add('Missing or unknown delivery statuses', None, '')
+    else:
+        add(
+            'Missing or unknown delivery statuses',
+            int((status.isna() | ~status.isin(DELIVERY_STATUSES)).sum()),
+            'Expected statuses are Late delivery, Advance shipping, Shipping on time, or Shipping canceled.',
+        )
+
+    actual = durations['Days for shipping (real)']
+    scheduled = durations['Days for shipment (scheduled)']
+    if status is None or actual is None or scheduled is None:
+        add('Delivery status inconsistent with shipping duration', None, '')
+    else:
+        comparable = actual.notna() & scheduled.notna()
+        inconsistent = (
+            (status.eq('Late delivery') & actual.le(scheduled))
+            | (status.eq('Advance shipping') & actual.ge(scheduled))
+            | (status.eq('Shipping on time') & actual.ne(scheduled))
+        ).fillna(False)
+        add(
+            'Delivery status inconsistent with shipping duration',
+            int((comparable & inconsistent).sum()),
+            'Canceled shipments and rows with missing durations are not compared.',
+        )
+
+    risk = _numeric_column(frame, 'Late_delivery_risk')
+    if status is None or risk is None:
+        add('Late-delivery risk inconsistent with status', None, '')
+    else:
+        comparable = risk.notna() & status.notna()
+        invalid_risk = ~risk.isin([0, 1])
+        expected_risk = status.eq('Late delivery').fillna(False).astype(int)
+        mismatched_status = risk.ne(expected_risk)
+        add(
+            'Late-delivery risk inconsistent with status',
+            int((comparable & (invalid_risk | mismatched_status)).sum()),
+            'Risk is compared with whether Delivery Status is Late delivery.',
+        )
+
+    for left, right, check in (
+        ('Benefit per order', 'Order Profit Per Order', 'Reported profit source columns differ'),
+        ('Sales per customer', 'Order Item Total', 'Sales source columns differ'),
+        ('Order Item Product Price', 'Product Price', 'Product price source columns differ'),
+    ):
+        add(
+            check,
+            _mismatch_count(frame, left, right),
+            f'Compared {left} with {right} within 0.01.',
+        )
+
+    total = _numeric_column(frame, 'Order Item Total')
+    ratio = _numeric_column(frame, 'Order Item Profit Ratio')
+    reported_profit = _numeric_column(frame, 'Order Profit Per Order')
+    if total is None or ratio is None or reported_profit is None:
+        add('Exploratory profit formula differs', None, '')
+    else:
+        expected_profit = total * ratio
+        comparable = expected_profit.notna() & reported_profit.notna()
+        add(
+            'Exploratory profit formula differs',
+            int(expected_profit[comparable].sub(reported_profit[comparable]).abs().gt(0.01).sum()),
+            'Compares Order Item Total × Order Item Profit Ratio with reported profit; this is not a confirmed business formula.',
+            pass_status='INFO',
+        )
+
+    return pd.DataFrame(rows, columns=['Check', 'Records', 'Result', 'Details'])

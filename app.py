@@ -1,7 +1,9 @@
+import math
 import os
 import streamlit as st
 import pandas as pd
 import plotly.express as px
+from dashboard_checks import build_data_quality_report, safe_margin
 
 # Consistent colour system across all dashboard sections
 px.defaults.template = 'plotly_dark'
@@ -141,25 +143,47 @@ countries = st.sidebar.multiselect('Order Country', options_for('Order Country')
 delivery_status = st.sidebar.multiselect('Delivery Status', options_for('Delivery Status'))
 order_status = st.sidebar.multiselect('Order Status', options_for('Order Status'))
 shipping_modes = st.sidebar.multiselect('Shipping Mode', options_for('Shipping Mode'))
-discount_range = st.sidebar.slider('Discount rate (%)', 0.0, 25.0, (0.0, 25.0), 0.5)
+valid_discount_rates = df['Discount (%)'].between(0, 100)
+valid_discount_values = df.loc[valid_discount_rates, 'Discount (%)']
+discount_max = max(
+    25.0,
+    min(100.0, float(math.ceil(valid_discount_values.max())))
+    if not valid_discount_values.empty else 25.0,
+)
+discount_range = st.sidebar.slider(
+    'Discount rate (%)',
+    0.0,
+    discount_max,
+    (0.0, discount_max),
+    0.5,
+)
+st.sidebar.caption('Missing or out-of-range discount values are excluded from analysis and listed in Data Quality.')
 filtered = df
 filter_map = {'Market': markets, 'Customer Segment': segments, 'Category Name': categories, 'Product Name': products, 'Order Region': regions, 'Order Country': countries, 'Delivery Status': delivery_status, 'Order Status': order_status, 'Shipping Mode': shipping_modes}
 for col, selected in filter_map.items():
     if selected:
         filtered = filtered[filtered[col].isin(selected)]
-filtered = filtered[filtered['Discount (%)'].fillna(0).between(discount_range[0], discount_range[1])].copy()
+filtered = filtered[
+    filtered['Discount (%)'].between(discount_range[0], discount_range[1])
+    & filtered['Discount (%)'].between(0, 100)
+].copy()
 revenue = filtered['Sales'].sum()
 profit = filtered['Order Profit Per Order'].sum()
-margin = profit / revenue * 100 if revenue else 0
+margin = safe_margin(profit, revenue)
+margin_display = f'{margin:.2f}%' if margin is not None else 'N/A'
 records = len(filtered)
 customers = filtered['Customer_Key'].nunique()
 product_count = filtered['Product Name'].nunique()
 quantity = filtered['Order Item Quantity'].sum()
-st.caption(f'Showing {records:,} of {len(df):,} source records after filters.')
+st.caption(
+    f'Showing {records:,} of {len(df):,} source records after filters. '
+    'Profit metrics sum reported source-row values; this dataset has no unique order ID '
+    'for order-level deduplication.'
+)
 kpi_items = [
     ('Revenue', f'{revenue:,.2f}', 'revenue'),
-    ('Profit', f'{profit:,.2f}', 'profit'),
-    ('Profit Margin', f'{margin:.2f}%', 'margin'),
+    ('Reported Profit', f'{profit:,.2f}', 'profit'),
+    ('Profit Margin', margin_display, 'margin'),
     ('Records', f'{records:,}', 'records'),
     ('Customers', f'{customers:,}', 'customers'),
     ('Products', f'{product_count:,}', 'products'),
@@ -179,7 +203,7 @@ tabs = st.tabs(['Executive Overview', 'Customer Intelligence', 'Product & Catego
 
 def grouped_metrics(frame, group_col):
     result = frame.groupby(group_col, dropna=False, as_index=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
-    result['Profit Margin (%)'] = (result['Profit'] / result['Revenue'].replace(0, pd.NA) * 100).fillna(0)
+    result['Profit Margin (%)'] = safe_margin(result['Profit'], result['Revenue'])
     return result
 with tabs[0]:
     st.subheader('Executive Command Center')
@@ -192,8 +216,8 @@ with tabs[0]:
     st.markdown("### 01. Executive KPI Intelligence")
     e1, e2, e3, e4 = st.columns(4)
     e1.metric("Total Revenue", f"{revenue:,.0f}")
-    e2.metric("Total Profit", f"{profit:,.0f}")
-    e3.metric("Profit Margin", f"{margin:.2f}%")
+    e2.metric("Total Reported Profit", f"{profit:,.0f}")
+    e3.metric("Profit Margin", margin_display)
     e4.metric("Total Quantity", f"{quantity:,.0f}")
 
     st.divider()
@@ -219,7 +243,7 @@ with tabs[0]:
         for col, (_, row) in zip(seg_cols, segment_data.iterrows()):
             share = (
                 row['Revenue'] / total_segment_revenue * 100
-                if total_segment_revenue else 0
+                if total_segment_revenue > 0 else float('nan')
             )
             color = segment_colors.get(
                 str(row['Customer Segment']), '#4D8DFF'
@@ -400,7 +424,7 @@ else:
 
     region_sales["Market Share (%)"] = (
         region_sales["Region Revenue"] / total_revenue * 100
-        if total_revenue != 0 else 0
+        if total_revenue > 0 else float('nan')
     )
 
     # Country-wise sales
@@ -415,7 +439,7 @@ else:
     # Country contribution to total revenue
     country_sales["Country Share (%)"] = (
         country_sales["Country Revenue"] / total_revenue * 100
-        if total_revenue != 0 else 0
+        if total_revenue > 0 else float('nan')
     )
 
     # Add regional market share to each country
@@ -630,10 +654,10 @@ else:
     )
 
     if not product_tree.empty:
-        product_tree['Margin'] = (
-            product_tree['Profit'] /
-            product_tree['Revenue'].replace(0, float('nan'))
-        ) * 100
+        product_tree['Margin'] = safe_margin(
+            product_tree['Profit'],
+            product_tree['Revenue'],
+        )
 
         # Portfolio KPIs
         total_product_revenue = product_tree['Revenue'].sum()
@@ -644,9 +668,9 @@ else:
             product_tree['Profit'] < 0, 'Product Name'
         ].nunique()
 
-        avg_product_margin = (
-            total_product_profit / total_product_revenue * 100
-            if total_product_revenue else 0
+        avg_product_margin = safe_margin(
+            total_product_profit,
+            total_product_revenue,
         )
 
         st.markdown("""
@@ -658,7 +682,7 @@ else:
 
         portfolio_cards = [
             ("PORTFOLIO REVENUE", f"${total_product_revenue:,.0f}", "#36C5F0"),
-            ("TOTAL PROFIT", f"${total_product_profit:,.0f}", "#22D3A6"),
+            ("REPORTED PROFIT", f"${total_product_profit:,.0f}", "#22D3A6"),
             ("PRODUCTS", f"{total_products:,}", "#A78BFA"),
             ("CATEGORIES", f"{total_categories:,}", "#F5B942"),
             ("LOSS PRODUCTS", f"{loss_products:,}", "#FB7185"),
@@ -805,8 +829,12 @@ else:
                 height=350
             )
 
+        avg_product_margin_display = (
+            f'{avg_product_margin:.2f}%'
+            if avg_product_margin is not None else 'N/A'
+        )
         st.caption(
-            f"Portfolio average profit margin: {avg_product_margin:.2f}% "
+            f"Portfolio average profit margin: {avg_product_margin_display} "
             "| Treemap area represents revenue; colour represents profit margin. "
             "Negative margins indicate loss-making products."
         )
@@ -1026,20 +1054,21 @@ with tabs[1]:
     st.subheader('Customer Profitability Intelligence')
     st.markdown('<div class="apl-section-banner">02 · CUSTOMER VALUE, PROFITABILITY &amp; ACCOUNT RISK</div>', unsafe_allow_html=True)
     customer = filtered.groupby('Customer_Key', as_index=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
-    customer['Profit Margin (%)'] = (customer['Profit'] / customer['Revenue'].replace(0, pd.NA) * 100).fillna(0)
+    customer['Profit Margin (%)'] = safe_margin(customer['Profit'], customer['Revenue'])
+    cvi_column = 'Relative Profitability Index (CVI)'
     max_positive_customer_profit = customer.loc[customer['Profit'] > 0, 'Profit'].max()
     if pd.notna(max_positive_customer_profit) and max_positive_customer_profit > 0:
-        customer['Customer Value Index (CVI)'] = (customer['Profit'].clip(lower=0) / max_positive_customer_profit * 100).round(2)
-        avg_cvi = customer['Customer Value Index (CVI)'].mean()
+        customer[cvi_column] = (customer['Profit'].clip(lower=0) / max_positive_customer_profit * 100).round(2)
+        avg_cvi = customer[cvi_column].mean()
     else:
-        customer['Customer Value Index (CVI)'] = 0.0
+        customer[cvi_column] = 0.0
         avg_cvi = 0.0
     customer['Profit Status'] = customer['Profit'].map(lambda x: 'Profitable' if x > 0 else 'Loss-making' if x < 0 else 'Zero profit')
     cv1, cv2, cv3 = st.columns(3)
-    cv1.metric('Average Customer Value Index', f'{avg_cvi:.2f}/100')
-    cv2.metric('Highest Customer CVI', f'{customer["Customer Value Index (CVI)"].max():.2f}/100' if len(customer) else 'N/A')
+    cv1.metric('Average Relative Profitability Index', f'{avg_cvi:.2f}/100')
+    cv2.metric('Highest Relative Profitability Index', f'{customer[cvi_column].max():.2f}/100' if len(customer) else 'N/A')
     cv3.metric('Loss-making Customers', f'{int((customer["Profit"] < 0).sum()):,}')
-    st.caption('CVI = customer aggregate profit ÷ highest positive customer aggregate profit × 100. Negative-profit and zero-profit customers receive 0. CVI is a relative profitability score, not lifetime value.')
+    st.caption('CVI = customer aggregate reported profit ÷ highest positive customer profit in the current selection × 100; negative and zero-profit customers score 0. It is a relative profitability index, not Customer Lifetime Value (CLV), a forecast, or a measure of future value.')
     a, b = st.columns(2)
     with a:
         st.plotly_chart(px.bar(customer.nlargest(10, 'Profit').sort_values('Profit'), x='Profit', y='Customer_Key', orientation='h', title='Top 10 Customers by Profit (Anonymized Key)'), use_container_width=True, key='plotly_chart_5')
@@ -1080,17 +1109,17 @@ with tabs[3]:
     st.subheader('Discount Impact Diagnostics')
     st.markdown('<div class="apl-section-banner">04 · DISCOUNT BANDS &amp; OBSERVED MARGIN DIFFERENCES</div>', unsafe_allow_html=True)
     discount = filtered.copy()
-    bins = [-0.001, 0, 5, 10, 15, 20, 25.001]
-    labels = ['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–25%']
+    bins = [-0.001, 0, 5, 10, 15, 20, 100.001]
+    labels = ['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–100%']
     discount['Discount Band'] = pd.cut(discount['Discount (%)'], bins=bins, labels=labels)
     summary = discount.groupby('Discount Band', observed=False).agg(Records=('Sales', 'size'), Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum')).reset_index()
-    summary['Profit Margin (%)'] = (summary['Profit'] / summary['Revenue'].replace(0, pd.NA) * 100).fillna(0)
+    summary['Profit Margin (%)'] = safe_margin(summary['Profit'], summary['Revenue'])
     no_discount = discount[discount['Discount (%)'].fillna(0) == 0]
     with_discount = discount[discount['Discount (%)'].fillna(0) > 0]
     no_discount_revenue = no_discount['Sales'].sum()
     discounted_revenue = with_discount['Sales'].sum()
-    no_discount_margin = (no_discount['Order Profit Per Order'].sum() / no_discount_revenue * 100) if no_discount_revenue else None
-    discounted_margin = (with_discount['Order Profit Per Order'].sum() / discounted_revenue * 100) if discounted_revenue else None
+    no_discount_margin = safe_margin(no_discount['Order Profit Per Order'].sum(), no_discount_revenue)
+    discounted_margin = safe_margin(with_discount['Order Profit Per Order'].sum(), discounted_revenue)
     if no_discount_margin is not None and discounted_margin is not None and no_discount_margin != 0:
         discount_impact_ratio = ((no_discount_margin - discounted_margin) / abs(no_discount_margin)) * 100
         impact_display = f'{discount_impact_ratio:.2f}%'
@@ -1133,7 +1162,7 @@ with tabs[4]:
         section = section.sort_values('Revenue', ascending=False).reset_index(drop=True)
         total_revenue = section['Revenue'].sum()
         total_profit = section['Profit'].sum()
-        weighted_margin = total_profit / total_revenue * 100 if total_revenue else 0
+        weighted_margin = safe_margin(total_profit, total_revenue)
         leader = section.loc[section['Revenue'].idxmax(), column] if len(section) else 'N/A'
         profit_leader = section.loc[section['Profit'].idxmax(), column] if len(section) else 'N/A'
 
@@ -1141,7 +1170,10 @@ with tabs[4]:
         m1, m2, m3, m4 = st.columns(4)
         m1.metric(f'{label} Revenue', f'{total_revenue:,.0f}')
         m2.metric(f'{label} Profit', f'{total_profit:,.0f}')
-        m3.metric('Weighted Profit Margin', f'{weighted_margin:.2f}%')
+        m3.metric(
+            'Weighted Profit Margin',
+            f'{weighted_margin:.2f}%' if weighted_margin is not None else 'N/A',
+        )
         m4.metric('Revenue Leader', str(leader)[:22])
         rev_top = section.nlargest(top_n, 'Revenue').sort_values('Revenue', ascending=True)
         profit_top = section.nlargest(top_n, 'Profit').sort_values('Profit', ascending=True)
@@ -1236,21 +1268,54 @@ with tabs[5]:
 with tabs[6]:
     st.subheader('Business Insights and Management Review')
     st.markdown('<div class="apl-section-banner">07 · MANAGEMENT FINDINGS &amp; ACTION AREAS</div>', unsafe_allow_html=True)
-    full_customer = df.groupby('Customer_Key')['Order Profit Per Order'].sum()
-    full_product = df.groupby('Product Name')['Order Profit Per Order'].sum()
-    full_market = grouped_metrics(df, 'Market').sort_values('Profit', ascending=False)
-    full_discount = df.copy()
-    full_discount['Discount Band'] = pd.cut(full_discount['Discount (%)'], bins=[-0.001, 0, 5, 10, 15, 20, 25.001], labels=['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–25%'])
-    disc_margin = full_discount.groupby('Discount Band', observed=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'))
-    disc_margin['Margin (%)'] = disc_margin['Profit'] / disc_margin['Revenue'] * 100
-    loss_customers = int((full_customer < 0).sum())
-    loss_products = int((full_product < 0).sum())
-    st.markdown(f"\n        - Overall revenue: **{df['Sales'].sum():,.2f}**\n        - Overall profit: **{df['Order Profit Per Order'].sum():,.2f}**\n        - Overall profit margin: **{df['Order Profit Per Order'].sum() / df['Sales'].sum() * 100:.2f}%**\n        - Customers with negative aggregate profit: **{loss_customers:,}**\n        - Products with negative aggregate profit: **{loss_products:,}**\n        - Highest-profit market in the full dataset: **{full_market.iloc[0]['Market']}**\n        - Discount-band margins should be reviewed as observational patterns, not causal effects.\n        ")
+    management_customer = filtered.groupby('Customer_Key')['Order Profit Per Order'].sum()
+    management_product = filtered.groupby('Product Name')['Order Profit Per Order'].sum()
+    management_market = grouped_metrics(filtered, 'Market').sort_values('Profit', ascending=False)
+    management_discount = filtered.copy()
+    management_discount['Discount Band'] = pd.cut(
+        management_discount['Discount (%)'],
+        bins=[-0.001, 0, 5, 10, 15, 20, 100.001],
+        labels=['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–100%'],
+    )
+    disc_margin = management_discount.groupby(
+        'Discount Band', observed=False
+    ).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'))
+    disc_margin['Margin (%)'] = safe_margin(disc_margin['Profit'], disc_margin['Revenue'])
+    loss_customers = int((management_customer < 0).sum())
+    loss_products = int((management_product < 0).sum())
+    management_revenue = filtered['Sales'].sum()
+    management_profit = filtered['Order Profit Per Order'].sum()
+    management_margin = safe_margin(management_profit, management_revenue)
+    management_margin_display = (
+        f'{management_margin:.2f}%'
+        if management_margin is not None else 'N/A'
+    )
+    highest_profit_market = (
+        management_market.iloc[0]['Market']
+        if not management_market.empty else 'N/A'
+    )
+    st.caption('All metrics and recommendations below use the current sidebar filter selection.')
+    st.markdown(
+        f"""
+        - Selected revenue: **{management_revenue:,.2f}**
+        - Selected reported profit: **{management_profit:,.2f}**
+        - Selected profit margin: **{management_margin_display}**
+        - Customers with negative aggregate profit: **{loss_customers:,}**
+        - Products with negative aggregate profit: **{loss_products:,}**
+        - Highest-profit market in this selection: **{highest_profit_market}**
+        - Discount-band margins are observational patterns, not causal effects.
+        """
+    )
+    st.info(
+        'Reported profit is summed across the selected source rows. The dashboard data does '
+        'not include a unique order identifier, so order-level deduplication or independent '
+        'recalculation of repeated order profits is not possible.'
+    )
     st.subheader('Discount Margin Reference')
     st.dataframe(disc_margin.reset_index(), use_container_width=True)
     st.subheader('Management Action Areas')
     st.markdown('\n        1. Review customer accounts with sustained negative aggregate profit.\n        2. Review products with negative aggregate profit before assortment decisions.\n        3. Compare market and regional profitability, not revenue alone.\n        4. Review discount bands alongside margin and commercial context.\n        5. Monitor actual versus scheduled shipping duration and delivery status.\n        ')
-    st.caption('These are diagnostic recommendations based on the supplied dataset. No causal claims or shipping-cost conclusions are made.')
+    st.caption('These diagnostic recommendations apply only to the current filter selection. No causal claims or shipping-cost conclusions are made.')
 with tabs[7]:
     st.subheader('Source Data Quality')
     st.markdown('<div class="apl-section-banner">08 · DATA QUALITY, VALIDATION &amp; AUDIT EVIDENCE</div>', unsafe_allow_html=True)
@@ -1260,14 +1325,25 @@ with tabs[7]:
     q3.metric('Missing Cells in Dashboard File', f'{missing_count:,}')
     q4.metric('Exact Duplicate Rows', f'{duplicate_count:,}')
 
+    st.subheader('Live Checks on the Complete Dashboard Dataset')
+    st.caption(
+        'These validation counts are calculated from the loaded privacy-safe dataset on every run '
+        'and are independent of sidebar filters. They flag issues for review and do not alter source values.'
+    )
+    quality_report = build_data_quality_report(df)
+    st.dataframe(quality_report, use_container_width=True, hide_index=True)
     st.info(
-        'The 15-step audit below is taken from the supplied Complete_15_Step_Data_Analytics_Report.xlsx. '
-        'That audit documents the original 40-column dataset. The dashboard uses the privacy-safe '
-        'version, where direct customer identifiers and location details are removed; therefore its '
-        'column count can differ from the 40-column audit workbook.'
+        'Financial totals sum the reported values across source rows. The dashboard dataset has no '
+        'unique order identifier, so these checks cannot determine whether a reported order profit '
+        'was repeated across multiple order items.'
     )
 
-    st.subheader('Complete 15-Step Data Quality Audit')
+    st.subheader('External 15-Step Data Quality Audit Reference')
+    st.warning(
+        'The figures in this reference are transcribed from the external '
+        'Complete_15_Step_Data_Analytics_Report.xlsx. They are not calculated from the current '
+        'privacy-safe dataset or the active filters and may describe a different source snapshot.'
+    )
     audit_steps = pd.DataFrame([
         [1, 'Dataset Loading', 'Loaded original CSV dataset', '180,519 rows and 40 columns', 'Dataset loaded'],
         [2, 'Dataset Structure', 'Reviewed rows, columns and data types', '40 columns identified', 'Structure documented'],
@@ -1287,14 +1363,14 @@ with tabs[7]:
     ], columns=['Step', 'Step Name', 'Work Performed', 'Actual Findings', 'Decision'])
     st.dataframe(audit_steps, use_container_width=True, hide_index=True)
 
-    with st.expander('Detailed Audit Evidence', expanded=False):
-        st.markdown('**Missing-value audit (original dataset)**')
+    with st.expander('Detailed External Audit Evidence', expanded=False):
+        st.markdown('**Missing-value audit (external original dataset)**')
         st.dataframe(pd.DataFrame([
             ['Customer Lname', 8],
             ['Customer Zipcode', 3],
         ], columns=['Column', 'Missing Records']), use_container_width=True, hide_index=True)
 
-        st.markdown('**Identical column pairs (all 180,519 rows matched)**')
+        st.markdown('**Identical column pairs (external audit; 180,519 rows)**')
         st.dataframe(pd.DataFrame([
             ['Benefit per order', 'Order Profit Per Order', 180519],
             ['Sales per customer', 'Order Item Total', 180519],
@@ -1303,7 +1379,7 @@ with tabs[7]:
         ], columns=['Column 1', 'Column 2', 'Matching Records']), use_container_width=True, hide_index=True)
         st.caption('The audit identified these pairs; no columns were deleted.')
 
-        st.markdown('**IQR outlier summary (original dataset)**')
+        st.markdown('**IQR outlier summary (external original dataset)**')
         outlier_summary = pd.DataFrame([
             ['Sales', 488, 0.270],
             ['Benefit per order', 18942, 10.493],
@@ -1330,7 +1406,7 @@ with tabs[7]:
         ], columns=['Business Rule', 'Invalid Records', 'Status'])
         st.dataframe(business_validation, use_container_width=True, hide_index=True)
 
-        st.markdown('**Formula audit (source formula reconciliation)**')
+        st.markdown('**Formula audit (external source formula reconciliation)**')
         formula_audit = pd.DataFrame([
             ['Profit formula matches (within 0.01)', 7677],
             ['Profit formula mismatches', 172842],
@@ -1346,7 +1422,7 @@ with tabs[7]:
             'with the data owner before using a formula-based what-if simulation.'
         )
 
-        st.markdown('**Final quality checks from the audit workbook**')
+        st.markdown('**Final quality checks from the external audit workbook**')
         final_quality = pd.DataFrame([
             ['Total Records', '180,519'],
             ['Total Columns in original audit', '40'],

@@ -39,6 +39,9 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 - Market and regional comparisons
 - Delivery status and shipping mode analysis
 - Interactive filters for business exploration
+- Management insights scoped to the current filter selection
+- Live checks for financial reconciliation, discount validity, shipping durations, and delivery status
+- Privacy-safe filtered CSV exports
 
 ## Key Business Metrics
 
@@ -53,6 +56,12 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 | Categories | 50 |
 | Markets | 5 |
 | Regions | 23 |
+
+## Data Interpretation Notes
+
+- The Customer Value Index is a relative profitability score for the selected records, not Customer Lifetime Value (CLV) or a forecast.
+- Revenue and reported profit are summed across source rows. The privacy-safe dashboard data has no unique order identifier, so order-level deduplication and repeated-profit verification are not possible.
+- Live quality checks are calculated from the dashboard dataset. The 15-step audit figures are transcribed from an external workbook and are labeled separately; they may describe a different source snapshot.
 
 ## Technology Stack
 
