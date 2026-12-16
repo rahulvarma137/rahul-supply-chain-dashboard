@@ -69,7 +69,7 @@ input,textarea{color:#F3F7FF!important}
 """, unsafe_allow_html=True)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_CANDIDATES = [os.path.join(BASE_DIR, 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'data', 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'APL_Logistics.csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics.csv')]
+DATA_CANDIDATES = [os.path.join(BASE_DIR, 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'data', 'APL_Logistics_Public_Safe.csv.gz')]
 PRIVATE_COLUMNS = ['Customer Fname', 'Customer Lname', 'Customer Street', 'Customer Zipcode', 'Customer City', 'Customer State', 'Customer Country', 'Customer Id', 'Order Customer Id', 'Latitude', 'Longitude']
 REQUIRED_COLUMNS = ['Sales', 'Order Profit Per Order', 'Order Item Total', 'Order Item Profit Ratio', 'Order Item Discount', 'Order Item Product Price', 'Order Item Quantity', 'Product Name', 'Category Name', 'Market', 'Customer Segment', 'Delivery Status', 'Shipping Mode', 'Order Item Discount Rate', 'Order Region', 'Order Country', 'Order Status', 'Days for shipping (real)', 'Days for shipment (scheduled)']
 
@@ -87,7 +87,6 @@ def load_data(path):
     missing = [c for c in REQUIRED_COLUMNS if c not in data.columns]
     if missing:
         raise ValueError(f'Required source columns missing: {missing}')
-    source_column_count = len(data.columns)
     numeric_cols = ['Sales', 'Order Profit Per Order', 'Order Item Quantity', 'Order Item Discount Rate', 'Order Item Discount', 'Days for shipping (real)', 'Days for shipment (scheduled)', 'Order Item Profit Ratio', 'Order Item Product Price', 'Order Item Total', 'Product Price', 'Benefit per order', 'Sales per customer']
     for col in numeric_cols:
         if col in data.columns:
@@ -99,7 +98,7 @@ def load_data(path):
     data['Shipping Delay (Days)'] = data['Days for shipping (real)'] - data['Days for shipment (scheduled)']
     data['Discount (%)'] = data['Order Item Discount Rate'] * 100
     data = data.drop(columns=[c for c in PRIVATE_COLUMNS if c in data.columns], errors='ignore')
-    data.attrs['source_column_count'] = source_column_count
+    data.attrs['source_column_count'] = len(data.columns)
     return data
 data_path = next((p for p in DATA_CANDIDATES if os.path.exists(p)), None)
 st.markdown('''
