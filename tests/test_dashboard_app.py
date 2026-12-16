@@ -2,6 +2,8 @@ import ast
 import csv
 import gzip
 import unittest
+
+import pandas as pd
 from pathlib import Path
 
 from streamlit.testing.v1 import AppTest
@@ -15,6 +17,11 @@ class DashboardAppSmokeTests(unittest.TestCase):
 
         with gzip.open(dataset_path, 'rt', encoding='utf-8-sig', newline='') as source:
             columns = next(csv.reader(source))
+
+        # Validate the complete exact repository asset, not a substitute CSV.
+        source_frame = pd.read_csv(dataset_path, compression='gzip', encoding='utf-8-sig', low_memory=False)
+        self.assertEqual(source_frame.shape, (180519, 30))
+        self.assertEqual(len(columns), 30)
 
         required = {
             'Sales', 'Order Item Total', 'Order Item Profit Ratio',
@@ -68,6 +75,11 @@ class DashboardAppSmokeTests(unittest.TestCase):
         app = AppTest.from_file(str(app_path), default_timeout=180).run()
 
         self.assertFalse([entry.message for entry in app.exception])
+        # AppTest executes app.py, including its actual DATA_CANDIDATES/load_data() path.
+        self.assertTrue(any(
+            'Showing 180,519 of 180,519 source records' in caption.value
+            for caption in app.caption
+        ), 'The app must load the exact full privacy-safe gzip dataset through load_data().')
         self.assertEqual(
             [tab.label for tab in app.tabs],
             [
