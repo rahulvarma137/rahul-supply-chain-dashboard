@@ -1369,12 +1369,12 @@ with tabs[6]:
         - Net profit margin: **{management_margin_display}**
         - Customers with negative aggregate profit: **{loss_customers:,}**
         - Products with negative aggregate profit: **{loss_products:,}**
-        - Highest-profit market in this selection: **{highest_profit_market}**
+        - Highest-profit market in the complete dataset: **{highest_profit_market}**
         - Discount-band margins are observational patterns, not causal effects.
         """
     )
     st.info(
-        'Reported profit is summed across the selected source rows. Order Customer Id is '
+        'Reported profit is summed across the complete dataset. Order Customer Id is '
         'anonymized into Customer_Key and identifies a customer, not an order; it repeats '
         'across records and cannot be used for order-level deduplication.'
     )
@@ -1382,7 +1382,7 @@ with tabs[6]:
     st.dataframe(disc_margin.reset_index(), use_container_width=True)
     st.subheader('Management Action Areas')
     st.markdown('\n        1. Review customer accounts with sustained negative aggregate profit.\n        2. Review products with negative aggregate profit before assortment decisions.\n        3. Compare market and regional profitability, not revenue alone.\n        4. Review discount bands alongside margin and commercial context.\n        5. Monitor actual versus scheduled shipping duration and delivery status.\n        ')
-    st.caption('These diagnostic recommendations apply only to the current filter selection. No causal claims or shipping-cost conclusions are made.')
+    st.caption('These diagnostic recommendations are based on the complete dataset and are independent of sidebar filters. No causal claims or shipping-cost conclusions are made.')
 with tabs[7]:
     st.subheader('Source Data Quality')
     st.markdown('<div class="apl-section-banner">08 · DATA QUALITY, VALIDATION &amp; LIVE AUDIT</div>', unsafe_allow_html=True)
