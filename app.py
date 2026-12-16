@@ -16,7 +16,7 @@ from dashboard_charts import render_interactive_chart
 
 # Premium emerald, champagne and sea-glass palette across dashboard charts.
 px.defaults.color_discrete_sequence = ['#58E0BB', '#E9C681', '#72B7FF', '#FF8A78', '#B5A0FF', '#8ED9E5', '#F1A7C5', '#B8D38B']
-px.defaults.labels = {}
+px.defaults.labels = {'Revenue': 'Net Revenue', 'Profit Margin (%)': 'Net Profit Margin (%)'}
 px.defaults.template = go.layout.Template(
     layout=go.Layout(
         paper_bgcolor='rgba(0,0,0,0)',
@@ -455,7 +455,7 @@ with tabs[0]:
     # 04 — Market Share by Region | World Map
 
     st.markdown("### 04. Market Share by Region")
-    st.caption("World Map | Regional Sales Distribution Across Countries")
+    st.caption("World Map | Regional Gross Sales Distribution Across Countries")
 
     # Required columns validation
     required_cols = ["Sales", "Order Country", "Order Region"]
@@ -537,7 +537,7 @@ with tabs[0]:
                 "#FFD166",
                 "#FFF0B3"
             ],
-            title="Global Sales Distribution & Regional Market Share",
+            title="Global Gross Sales Distribution & Regional Market Share",
             labels={
                 "Country Share (%)": "Country Share (%)",
                 "Order Region": "Region"
@@ -1119,7 +1119,7 @@ with tabs[0]:
 with tabs[1]:
     st.subheader('Customer Profitability Intelligence')
     st.markdown('<div class="apl-section-banner">02 · CUSTOMER VALUE, PROFITABILITY &amp; ACCOUNT RISK</div>', unsafe_allow_html=True)
-    customer = filtered.groupby('Customer_Key', as_index=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
+    customer = filtered.groupby('Customer_Key', as_index=False).agg(Revenue=('Order Item Total', 'sum'), Gross_Sales=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
     customer['Profit Margin (%)'] = safe_margin(customer['Profit'], customer['Revenue'])
     cvi_column = 'Relative Profitability Index (CVI)'
     max_positive_customer_profit = customer.loc[customer['Profit'] > 0, 'Profit'].max()
@@ -1397,6 +1397,17 @@ with tabs[7]:
         'These validation counts are calculated from the loaded privacy-safe dataset on every run '
         'and are independent of sidebar filters. They flag issues for review and do not alter source values.'
     )
+    financial_summary = pd.DataFrame([
+        ['Gross Sales', float(pd.to_numeric(df['Sales'], errors='coerce').sum()), 'Sum of Sales (before discounts)'],
+        ['Net Revenue', float(pd.to_numeric(df['Order Item Total'], errors='coerce').sum()), 'Sum of Order Item Total (after discounts)'],
+        ['Item-line Profit', float(pd.to_numeric(df['Order Profit Per Order'], errors='coerce').sum()), 'Sum of reported source item-line profit'],
+        ['Net Profit Margin (%)', safe_margin(pd.to_numeric(df['Order Profit Per Order'], errors='coerce').sum(), pd.to_numeric(df['Order Item Total'], errors='coerce').sum()), 'Item-line profit ÷ Net Revenue × 100'],
+        ['Recorded Discounts', float(pd.to_numeric(df['Order Item Discount'], errors='coerce').sum()), 'Sum of Order Item Discount'],
+    ], columns=['Financial Metric', 'Value', 'Calculation Basis'])
+    st.subheader('Financial KPI Reconciliation — Complete Dataset')
+    st.dataframe(financial_summary, use_container_width=True, hide_index=True)
+    st.caption('Gross Sales, Net Revenue and item-line profit are separate measures. No order-level deduplication is performed because the dataset has no Order Id.')
+
     quality_report = build_data_quality_report(df)
     st.dataframe(quality_report, use_container_width=True, hide_index=True)
     st.info(
