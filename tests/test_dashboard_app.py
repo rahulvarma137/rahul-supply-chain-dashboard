@@ -22,7 +22,7 @@ class DashboardAppSmokeTests(unittest.TestCase):
             'Delivery Status', 'Shipping Mode', 'Order Item Discount Rate',
             'Order Region', 'Order Customer Id', 'Customer_Key',
         }
-        self.assertTrue(required.issubset(set(columns)))
+        self.assertTrue(required.issubset(set(columns)), f'Actual gzip columns: {columns}')
         private_columns = {
             'Customer Fname', 'Customer Lname', 'Customer Street',
             'Customer Zipcode', 'Customer City', 'Customer State',
