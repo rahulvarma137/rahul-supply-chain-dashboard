@@ -14,8 +14,8 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 ## Dataset Information
 
 - Total Records: 180,519
-- Analytical Columns: 13
-- Dataset Size: Approximately 24.2 MiB
+- Privacy-safe dataset columns: 30
+- Bundled privacy-safe gzip dataset: approximately 6.6 MiB
 - Customer identifiers: Anonymized
 - Missing Values in Public Dataset: 0
 
@@ -32,7 +32,7 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 
 ## Dashboard Features
 
-- Revenue, profit and profit margin KPI cards
+- Gross Sales, Net Revenue, item-line profit and net profit margin KPI cards
 - Product-wise and category-wise analysis
 - Customer contribution and profitability analysis
 - Discount performance analysis
@@ -40,7 +40,7 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 - Delivery status and shipping mode analysis
 - Interactive filters for business exploration
 - Colorful charts with smooth transitions and point/box/lasso selection; selected chart values appear in a summary table
-- Management insights scoped to the current filter selection
+- Management insights calculated from the complete dataset, independent of sidebar filters
 - Live checks for financial reconciliation, discount validity, shipping durations, and delivery status
 - Privacy-safe filtered CSV exports
 
@@ -48,9 +48,10 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 
 | Metric | Result |
 |---|---:|
-| Total Revenue | 36.78 Million |
-| Total Profit | 3.97 Million |
-| Overall Profit Margin | 10.78% |
+| Gross Sales | Sum of `Sales` (before discounts), calculated live |
+| Net Revenue | Sum of `Order Item Total` (after discounts), calculated live |
+| Item-line Profit | Sum of `Order Profit Per Order`, calculated live |
+| Net Profit Margin | Item-line Profit ÷ Net Revenue × 100, calculated live |
 | Total Records | 180,519 |
 | Unique Customers | 20,652 |
 | Products | 118 |
@@ -61,9 +62,9 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 ## Data Interpretation and Review Notes
 
 - The Customer Value Index is a relative profitability score for the selected records, not Customer Lifetime Value (CLV) or a forecast.
-- Revenue and reported profit are summed across source rows. `Order Customer Id` is anonymized as `Customer_Key`; it identifies a customer, not an order, so it cannot support order-level deduplication or profit verification.
-- Management insights use the active sidebar filters. Dataset profile and data-quality checks use the complete loaded dataset and are recalculated at runtime.
-- The dashboard flags missing or invalid revenue, reported profit, quantity, discount and delivery-risk values; nonpositive revenue or quantity; negative shipping durations; inconsistent delivery statuses; and mismatches in source financial fields. It does not silently correct these records or assume an unconfirmed profit formula.
+- Gross Sales is calculated from `Sales`; Net Revenue is calculated from `Order Item Total` after discounts. Reported profit is summed from `Order Profit Per Order` at item-line/source-row level. `Customer_Key` is a pseudonymized customer identifier, not an order ID; the source has no `Order Id`, so no unique-order deduplication or order-level profit total is claimed.
+- Management insights, dataset profile and data-quality checks use the complete loaded dataset and are independent of sidebar filters.
+- The dashboard validates gross-sales arithmetic, net-revenue arithmetic, item-line profit-ratio consistency, missing or invalid financial values, quantity, discount and delivery-risk values, shipping durations, and delivery statuses. Rounding tolerances are documented in the live checks. It does not silently correct source records.
 - The customer identifier in `Supply_Chain_Cleaned.csv` is pseudonymized; direct customer names, addresses, and original IDs are not included.
 
 ## Validation
@@ -74,7 +75,7 @@ Run the automated checks with:
 python -m unittest discover -s tests -v
 ```
 
-The app smoke test loads the bundled full dataset, checks all eight dashboard tabs, and verifies that the four CSV download links are generated. Separate tests cover the dynamic audit, financial checks, and privacy-safe CSV serialization.
+The app smoke test loads the exact bundled privacy-safe gzip dataset, checks all eight dashboard tabs, and verifies that the four CSV download links are generated. Tests also verify the gzip schema and anonymization, financial formula checks, chart-selection behavior, data-quality checks and privacy-safe CSV serialization. GitHub Actions runs the compile and test suite for pushes and pull requests.
 
 ## Technology Stack
 

@@ -134,13 +134,23 @@ def build_data_quality_report(frame):
 
     sales = _numeric_column(frame, 'Sales')
     if sales is None:
-        add('Missing or nonnumeric revenue', None, '')
-        add('Zero revenue records', None, '')
-        add('Negative revenue records', None, '')
+        add('Missing or nonnumeric gross sales', None, '')
+        add('Zero gross sales records', None, '')
+        add('Negative gross sales records', None, '')
     else:
-        add('Missing or nonnumeric revenue', int(sales.isna().sum()), 'Based on Sales.')
-        add('Zero revenue records', int(sales.eq(0).sum()), 'Margins are undefined when total revenue is not positive.')
-        add('Negative revenue records', int(sales.lt(0).sum()), 'Review negative Sales values before interpreting margins.')
+        add('Missing or nonnumeric gross sales', int(sales.isna().sum()), 'Based on Sales (gross, before discounts).')
+        add('Zero gross sales records', int(sales.eq(0).sum()), 'Gross-sales-basis ratios are undefined when total gross sales is not positive.')
+        add('Negative gross sales records', int(sales.lt(0).sum()), 'Review negative Sales values before interpreting gross-sales-basis ratios.')
+
+    net_revenue = _numeric_column(frame, 'Order Item Total')
+    if net_revenue is None:
+        add('Missing or nonnumeric net revenue', None, '')
+        add('Zero net revenue records', None, '')
+        add('Negative net revenue records', None, '')
+    else:
+        add('Missing or nonnumeric net revenue', int(net_revenue.isna().sum()), 'Based on Order Item Total (after discounts).')
+        add('Zero net revenue records', int(net_revenue.eq(0).sum()), 'Net margins are undefined when total net revenue is not positive.')
+        add('Negative net revenue records', int(net_revenue.lt(0).sum()), 'Review negative Order Item Total values before interpreting net margins.')
 
     reported_profit = _numeric_column(frame, 'Order Profit Per Order')
     if reported_profit is None:
@@ -250,18 +260,42 @@ def build_data_quality_report(frame):
             f'Compared {left} with {right} within 0.01.',
         )
 
-    total = _numeric_column(frame, 'Order Item Total')
-    ratio = _numeric_column(frame, 'Order Item Profit Ratio')
-    if total is None or ratio is None or reported_profit is None:
-        add('Exploratory profit formula differs', None, '')
+    product_price = _numeric_column(frame, 'Order Item Product Price')
+    quantity_for_formula = _numeric_column(frame, 'Order Item Quantity')
+    if sales is None or product_price is None or quantity_for_formula is None:
+        add('Gross sales formula mismatches', None, '')
     else:
-        expected_profit = total * ratio
-        comparable = expected_profit.notna() & reported_profit.notna()
+        expected_gross_sales = product_price * quantity_for_formula
+        comparable = sales.notna() & expected_gross_sales.notna()
         add(
-            'Exploratory profit formula differs',
-            int(expected_profit[comparable].sub(reported_profit[comparable]).abs().gt(0.01).sum()),
-            'Compares Order Item Total × Order Item Profit Ratio with reported profit; this is not a confirmed business formula.',
-            pass_status='INFO',
+            'Gross sales formula mismatches',
+            int(sales[comparable].sub(expected_gross_sales[comparable]).abs().gt(0.011).sum()),
+            'Checks Sales = Order Item Product Price × Order Item Quantity (0.011 rounding tolerance).',
+        )
+
+    discount_amount = _numeric_column(frame, 'Order Item Discount')
+    if sales is None or net_revenue is None or discount_amount is None:
+        add('Net revenue formula mismatches', None, '')
+    else:
+        expected_net_revenue = sales - discount_amount
+        comparable = net_revenue.notna() & expected_net_revenue.notna()
+        add(
+            'Net revenue formula mismatches',
+            int(net_revenue[comparable].sub(expected_net_revenue[comparable]).abs().gt(0.011).sum()),
+            'Checks Order Item Total = Sales − Order Item Discount (0.011 rounding tolerance).',
+        )
+
+    ratio = _numeric_column(frame, 'Order Item Profit Ratio')
+    if net_revenue is None or ratio is None or reported_profit is None:
+        add('Profit ratio mismatches beyond 0.006 tolerance', None, '')
+    else:
+        comparable = net_revenue.notna() & net_revenue.ne(0) & ratio.notna() & reported_profit.notna()
+        implied_ratio = reported_profit[comparable].div(net_revenue[comparable])
+        ratio_difference = implied_ratio.sub(ratio[comparable]).abs()
+        add(
+            'Profit ratio mismatches beyond 0.006 tolerance',
+            int(ratio_difference.gt(0.006).sum()),
+            f'Compares Order Profit Per Order ÷ Order Item Total with Order Item Profit Ratio; {int(comparable.sum()):,} rows compared.',
         )
 
     return pd.DataFrame(rows, columns=['Check', 'Records', 'Result', 'Details'])
