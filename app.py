@@ -129,9 +129,9 @@ input,textarea{color:#F3F7FF!important}
 """, unsafe_allow_html=True)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DATA_CANDIDATES = [os.path.join(BASE_DIR, 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'data', 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'APL_Logistics.csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics(1).csv'), os.path.join(BASE_DIR, 'data', 'APL_Logistics.csv')]
+DATA_CANDIDATES = [os.path.join(BASE_DIR, 'APL_Logistics_Public_Safe.csv.gz'), os.path.join(BASE_DIR, 'data', 'APL_Logistics_Public_Safe.csv.gz')]
 PRIVATE_COLUMNS = ['Customer Fname', 'Customer Lname', 'Customer Street', 'Customer Zipcode', 'Customer City', 'Customer State', 'Customer Country', 'Customer Id', 'Order Customer Id', 'Latitude', 'Longitude']
-REQUIRED_COLUMNS = ['Sales', 'Order Profit Per Order', 'Order Item Quantity', 'Product Name', 'Category Name', 'Market', 'Customer Segment', 'Delivery Status', 'Shipping Mode', 'Order Item Discount Rate', 'Order Region', 'Order Country', 'Order Status', 'Days for shipping (real)', 'Days for shipment (scheduled)']
+REQUIRED_COLUMNS = ['Sales', 'Order Item Total', 'Order Item Profit Ratio', 'Order Item Discount', 'Order Item Product Price', 'Order Profit Per Order', 'Order Item Quantity', 'Product Name', 'Category Name', 'Market', 'Customer Segment', 'Delivery Status', 'Shipping Mode', 'Order Item Discount Rate', 'Order Region', 'Order Country', 'Order Status', 'Days for shipping (real)', 'Days for shipment (scheduled)']
 
 @st.cache_data(show_spinner='Loading APL Logistics source data...')
 def load_data(path):
@@ -223,7 +223,9 @@ filtered = filtered[
     filtered['Discount (%)'].between(discount_range[0], discount_range[1])
     & filtered['Discount (%)'].between(0, 100)
 ].copy()
-revenue = filtered['Sales'].sum()
+revenue = filtered['Order Item Total'].sum()
+gross_sales = filtered['Sales'].sum()
+discount_amount = filtered['Order Item Discount'].sum()
 profit = filtered['Order Profit Per Order'].sum()
 margin = safe_margin(profit, revenue)
 margin_display = f'{margin:.2f}%' if margin is not None else 'N/A'
@@ -233,16 +235,17 @@ product_count = filtered['Product Name'].nunique()
 quantity = filtered['Order Item Quantity'].sum()
 st.caption(
     f'Showing {records:,} of {len(df):,} source records after filters. '
-    'Profit metrics sum reported source-row values; this dataset has no unique order ID '
-    'for order-level deduplication.'
+    f'Net Revenue = Order Item Total ({revenue:,.2f}); Gross Sales = Sales ({gross_sales:,.2f}); '
+    f'recorded discounts = {discount_amount:,.2f}. Profit is summed at item-line/source-row level; '
+    'the dataset has no Order Id, so no unique-order roll-up is claimed.'
 )
 kpi_items = [
-    ('Revenue', f'{revenue:,.2f}', 'revenue'),
-    ('Reported Profit', f'{profit:,.2f}', 'profit'),
-    ('Profit Margin', margin_display, 'margin'),
-    ('Records', f'{records:,}', 'records'),
-    ('Customers', f'{customers:,}', 'customers'),
-    ('Products', f'{product_count:,}', 'products'),
+    ('Net Revenue', f'{revenue:,.2f}', 'revenue'),
+    ('Gross Sales', f'{gross_sales:,.2f}', 'profit'),
+    ('Item-line Profit', f'{profit:,.2f}', 'margin'),
+    ('Net Profit Margin', margin_display, 'records'),
+    ('Records', f'{records:,}', 'customers'),
+    ('Customers', f'{customers:,}', 'products'),
 ]
 for row_start in (0, 3):
     kpi_cols = st.columns(3, gap='medium')
@@ -262,7 +265,8 @@ st.caption(
 tabs = st.tabs(['Executive Overview', 'Customer Intelligence', 'Product & Category', 'Discount Analyzer', 'Market & Geography', 'Delivery & Shipping', 'Business Insights', 'Data Quality & Explorer'])
 
 def grouped_metrics(frame, group_col):
-    result = frame.groupby(group_col, dropna=False, as_index=False).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
+    result = frame.groupby(group_col, dropna=False, as_index=False).agg(Revenue=('Order Item Total', 'sum'), Gross_Sales=('Sales', 'sum'), Discount=('Order Item Discount', 'sum'), Profit=('Order Profit Per Order', 'sum'), Records=('Sales', 'size'), Quantity=('Order Item Quantity', 'sum'))
+    result = result.rename(columns={'Gross_Sales': 'Gross Sales'})
     result['Profit Margin (%)'] = safe_margin(result['Profit'], result['Revenue'])
     return result
 with tabs[0]:
@@ -275,16 +279,17 @@ with tabs[0]:
     # 01 — Executive KPI Intelligence
     st.markdown("### 01. Executive KPI Intelligence")
     e1, e2, e3, e4 = st.columns(4)
-    e1.metric("Total Revenue", f"{revenue:,.0f}")
-    e2.metric("Total Reported Profit", f"{profit:,.0f}")
-    e3.metric("Profit Margin", margin_display)
-    e4.metric("Total Quantity", f"{quantity:,.0f}")
+    e1.metric("Net Revenue", f"{revenue:,.0f}")
+    e2.metric("Gross Sales", f"{gross_sales:,.0f}")
+    e3.metric("Item-line Profit", f"{profit:,.0f}")
+    e4.metric("Net Profit Margin", margin_display)
+    st.caption(f"Recorded discounts: {discount_amount:,.2f} | Net margin = item-line profit ÷ Order Item Total.")
 
     st.divider()
 
     # 02 —     # 02 — Premium Segment Intelligence
-    st.markdown("### 02. Revenue & Profit by Customer Segment")
-    st.caption("Segment-level revenue scale, profit contribution and margin intelligence.")
+    st.markdown("### 02. Net Revenue & Profit by Customer Segment")
+    st.caption("Segment-level net revenue scale, item-line profit contribution and net margin intelligence.")
 
     segment_data = grouped_metrics(filtered, 'Customer Segment')
     segment_data = segment_data.sort_values('Revenue', ascending=False)
@@ -708,7 +713,8 @@ with tabs[0]:
         product_tree = filtered.groupby(
             ['Category Name', 'Product Name'], as_index=False
         ).agg(
-            Revenue=('Sales', 'sum'),
+            Revenue=('Order Item Total', 'sum'),
+            Gross_Sales=('Sales', 'sum'),
             Profit=('Order Profit Per Order', 'sum'),
             Quantity=('Order Item Quantity', 'sum')
         )
@@ -1172,12 +1178,12 @@ with tabs[3]:
     bins = [-0.001, 0, 5, 10, 15, 20, 100.001]
     labels = ['No Discount', '0–5%', '5–10%', '10–15%', '15–20%', '20–100%']
     discount['Discount Band'] = pd.cut(discount['Discount (%)'], bins=bins, labels=labels)
-    summary = discount.groupby('Discount Band', observed=False).agg(Records=('Sales', 'size'), Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum')).reset_index()
+    summary = discount.groupby('Discount Band', observed=False).agg(Records=('Sales', 'size'), Revenue=('Order Item Total', 'sum'), Gross_Sales=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum')).reset_index()
     summary['Profit Margin (%)'] = safe_margin(summary['Profit'], summary['Revenue'])
     no_discount = discount[discount['Discount (%)'].fillna(0) == 0]
     with_discount = discount[discount['Discount (%)'].fillna(0) > 0]
-    no_discount_revenue = no_discount['Sales'].sum()
-    discounted_revenue = with_discount['Sales'].sum()
+    no_discount_revenue = no_discount['Order Item Total'].sum()
+    discounted_revenue = with_discount['Order Item Total'].sum()
     no_discount_margin = safe_margin(no_discount['Order Profit Per Order'].sum(), no_discount_revenue)
     discounted_margin = safe_margin(with_discount['Order Profit Per Order'].sum(), discounted_revenue)
     if no_discount_margin is not None and discounted_margin is not None and no_discount_margin != 0:
@@ -1327,10 +1333,10 @@ with tabs[5]:
 with tabs[6]:
     st.subheader('Business Insights and Management Review')
     st.markdown('<div class="apl-section-banner">07 · MANAGEMENT FINDINGS &amp; ACTION AREAS</div>', unsafe_allow_html=True)
-    management_customer = filtered.groupby('Customer_Key')['Order Profit Per Order'].sum()
-    management_product = filtered.groupby('Product Name')['Order Profit Per Order'].sum()
-    management_market = grouped_metrics(filtered, 'Market').sort_values('Profit', ascending=False)
-    management_discount = filtered.copy()
+    management_customer = df.groupby('Customer_Key')['Order Profit Per Order'].sum()
+    management_product = df.groupby('Product Name')['Order Profit Per Order'].sum()
+    management_market = grouped_metrics(df, 'Market').sort_values('Profit', ascending=False)
+    management_discount = df.copy()
     management_discount['Discount Band'] = pd.cut(
         management_discount['Discount (%)'],
         bins=[-0.001, 0, 5, 10, 15, 20, 100.001],
@@ -1338,12 +1344,13 @@ with tabs[6]:
     )
     disc_margin = management_discount.groupby(
         'Discount Band', observed=False
-    ).agg(Revenue=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'))
+    ).agg(Revenue=('Order Item Total', 'sum'), Gross_Sales=('Sales', 'sum'), Profit=('Order Profit Per Order', 'sum'))
     disc_margin['Margin (%)'] = safe_margin(disc_margin['Profit'], disc_margin['Revenue'])
     loss_customers = int((management_customer < 0).sum())
     loss_products = int((management_product < 0).sum())
-    management_revenue = filtered['Sales'].sum()
-    management_profit = filtered['Order Profit Per Order'].sum()
+    management_revenue = df['Order Item Total'].sum()
+    management_gross_sales = df['Sales'].sum()
+    management_profit = df['Order Profit Per Order'].sum()
     management_margin = safe_margin(management_profit, management_revenue)
     management_margin_display = (
         f'{management_margin:.2f}%'
@@ -1353,12 +1360,13 @@ with tabs[6]:
         management_market.iloc[0]['Market']
         if not management_market.empty else 'N/A'
     )
-    st.caption('All metrics and recommendations below use the current sidebar filter selection.')
+    st.caption('Management insights use the complete loaded dataset and are independent of sidebar filters.')
     st.markdown(
         f"""
-        - Selected revenue: **{management_revenue:,.2f}**
-        - Selected reported profit: **{management_profit:,.2f}**
-        - Selected profit margin: **{management_margin_display}**
+        - Net revenue (full dataset): **{management_revenue:,.2f}**
+        - Gross sales (full dataset): **{management_gross_sales:,.2f}**
+        - Item-line reported profit: **{management_profit:,.2f}**
+        - Net profit margin: **{management_margin_display}**
         - Customers with negative aggregate profit: **{loss_customers:,}**
         - Products with negative aggregate profit: **{loss_products:,}**
         - Highest-profit market in this selection: **{highest_profit_market}**
