@@ -44,15 +44,18 @@ The project uses Python, Pandas, Plotly, and Streamlit to transform raw operatio
 
 | Metric | Result |
 |---|---:|
-| Total Revenue | 36.78 Million |
-| Total Profit | 3.97 Million |
-| Overall Profit Margin | 10.78% |
+| Gross Sales | Calculated live from `Sales` |
+| Net Revenue | Calculated live from `Order Item Total` (after discounts) |
+| Total Profit | Calculated live from `Order Profit Per Order` (item-line basis) |
+| Net Profit Margin | Total item-line profit ÷ Net Revenue × 100 |
 | Total Records | 180,519 |
 | Unique Customers | 20,652 |
 | Products | 118 |
 | Categories | 50 |
 | Markets | 5 |
 | Regions | 23 |
+
+> Financial figures are calculated from the selected dataset at runtime. Earlier headline revenue and margin figures used a different sales basis and should not be compared directly with the current net-revenue KPIs.
 
 ## Technology Stack
 
