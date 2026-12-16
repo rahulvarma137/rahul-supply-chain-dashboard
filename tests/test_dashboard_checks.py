@@ -83,12 +83,12 @@ class DashboardChecksTests(unittest.TestCase):
 
     def test_financial_formulas_use_gross_sales_net_revenue_and_item_line_profit(self):
         frame = pd.DataFrame({
-            'Sales': [20.0, 10.0, 15.0],
-            'Order Item Total': [18.0, 9.0, 15.0],
+            'Sales': [20.0, 10.0, 10.0],
+            'Order Item Total': [18.0, 9.0, 10.0],
             'Order Item Discount': [2.0, 1.0, 0.0],
             'Order Item Product Price': [10.0, 10.0, 10.0],
             'Order Item Quantity': [2, 1, 1],
-            'Order Profit Per Order': [3.6, 4.5, -1.5],
+            'Order Profit Per Order': [3.6, 4.5, -1.0],
             'Order Item Profit Ratio': [0.2, 0.5, 0.5],
         })
 
