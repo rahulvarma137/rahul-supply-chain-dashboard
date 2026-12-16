@@ -17,12 +17,16 @@ class DashboardAppSmokeTests(unittest.TestCase):
             columns = next(csv.reader(source))
 
         required = {
-            'Sales', 'Order Profit Per Order', 'Order Item Quantity',
+            'Sales', 'Order Item Total', 'Order Item Profit Ratio',
+            'Order Item Discount', 'Order Item Product Price',
+            'Order Profit Per Order', 'Order Item Quantity',
             'Product Name', 'Category Name', 'Market', 'Customer Segment',
             'Delivery Status', 'Shipping Mode', 'Order Item Discount Rate',
-            'Order Region', 'Order Customer Id', 'Customer_Key',
+            'Order Region', 'Order Country', 'Order Status',
+            'Days for shipping (real)', 'Days for shipment (scheduled)',
+            'Customer_Key',
         }
-        self.assertTrue(required.issubset(set(columns)), f'Actual gzip columns: {columns}')
+        self.assertTrue(required.issubset(set(columns)), f'Missing required gzip columns: {sorted(required - set(columns))}')
         private_columns = {
             'Customer Fname', 'Customer Lname', 'Customer Street',
             'Customer Zipcode', 'Customer City', 'Customer State',
