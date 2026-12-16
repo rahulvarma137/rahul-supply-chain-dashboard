@@ -97,6 +97,18 @@ class DashboardAppSmokeTests(unittest.TestCase):
         )
         self.assertTrue(all(button.proto.url for button in downloads))
 
+        # Exercise every sidebar multi-select and the discount-range filter.
+        for widget in app.multiselect:
+            if widget.options:
+                widget.set_value([widget.options[0]])
+        discount_filter = next(
+            widget for widget in app.slider
+            if widget.label == 'Discount rate (%)'
+        )
+        discount_filter.set_value((0.0, 10.0))
+        app.run()
+        self.assertFalse([entry.message for entry in app.exception])
+
 
 if __name__ == '__main__':
     unittest.main()
