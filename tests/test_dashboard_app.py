@@ -1,4 +1,6 @@
 import ast
+import csv
+import gzip
 import unittest
 from pathlib import Path
 
@@ -6,6 +8,28 @@ from streamlit.testing.v1 import AppTest
 
 
 class DashboardAppSmokeTests(unittest.TestCase):
+    def test_exact_privacy_safe_gzip_dataset_is_readable_and_anonymized(self):
+        repo_root = Path(__file__).resolve().parents[1]
+        dataset_path = repo_root / 'APL_Logistics_Public_Safe.csv.gz'
+        self.assertTrue(dataset_path.is_file(), 'The deployed privacy-safe gzip dataset must be present.')
+
+        with gzip.open(dataset_path, 'rt', encoding='utf-8-sig', newline='') as source:
+            columns = next(csv.reader(source))
+
+        required = {
+            'Sales', 'Order Profit Per Order', 'Order Item Quantity',
+            'Product Name', 'Category Name', 'Market', 'Customer Segment',
+            'Delivery Status', 'Shipping Mode', 'Order Item Discount Rate',
+            'Order Region', 'Order Customer Id', 'Customer_Key',
+        }
+        self.assertTrue(required.issubset(set(columns)))
+        private_columns = {
+            'Customer Fname', 'Customer Lname', 'Customer Street',
+            'Customer Zipcode', 'Customer City', 'Customer State',
+            'Customer Country', 'Customer Id', 'Latitude', 'Longitude',
+        }
+        self.assertTrue(private_columns.isdisjoint(set(columns)))
+
     def test_executive_analytics_are_nested_in_executive_tab(self):
         app_path = Path(__file__).resolve().parents[1] / 'app.py'
         tree = ast.parse(app_path.read_text(encoding='utf-8'))
