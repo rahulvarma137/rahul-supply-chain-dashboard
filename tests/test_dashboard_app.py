@@ -30,7 +30,7 @@ class DashboardAppSmokeTests(unittest.TestCase):
         private_columns = {
             'Customer Fname', 'Customer Lname', 'Customer Street',
             'Customer Zipcode', 'Customer City', 'Customer State',
-            'Customer Country', 'Customer Id', 'Latitude', 'Longitude',
+            'Customer Country', 'Customer Id', 'Order Customer Id', 'Latitude', 'Longitude',
         }
         self.assertTrue(private_columns.isdisjoint(set(columns)))
 
